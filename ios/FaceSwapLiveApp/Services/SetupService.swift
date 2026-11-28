@@ -147,17 +147,9 @@ final class SetupService {
         }
     }
 
-    /// The window's own screen. `UIScreen.main` is the old accessor and is
-    /// not used; setup always runs from a visible scene.
-    private func currentScreen() -> UIScreen? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let active = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
-        return active?.screen
-    }
-
     private func gatherHardwareSpec() -> DeviceHardwareSpec {
         let device = UIDevice.current
-        let screen = currentScreen()
+        let screen = UIScreen.main
         let processInfo = ProcessInfo.processInfo
 
         var systemInfo = utsname()
@@ -175,9 +167,9 @@ final class SetupService {
             systemVersion: device.systemVersion,
             processorCount: processInfo.processorCount,
             physicalMemoryGB: Double(processInfo.physicalMemory) / (1024 * 1024 * 1024),
-            screenNativeBounds: screen.map { "\(Int($0.nativeBounds.width))x\(Int($0.nativeBounds.height))" } ?? "0x0",
-            screenScale: screen.map { Double($0.scale) } ?? 1,
-            screenNativeScale: screen.map { Double($0.nativeScale) } ?? 1,
+            screenNativeBounds: "\(Int(screen.nativeBounds.width))x\(Int(screen.nativeBounds.height))",
+            screenScale: screen.scale,
+            screenNativeScale: screen.nativeScale,
             identifierForVendor: device.identifierForVendor?.uuidString
         )
     }
@@ -300,7 +292,7 @@ final class SetupService {
         case .P3_D65: colorSpace = "P3_D65"
         case .HLG_BT2020: colorSpace = "HLG_BT2020"
         case .appleLog: colorSpace = "AppleLog"
-        default: colorSpace = "unknown"
+        @unknown default: colorSpace = "unknown"
         }
 
         let exposureSecs = CMTimeGetSeconds(device.exposureDuration)
@@ -453,35 +445,79 @@ final class SetupService {
         }
     }
 
-    /// Records a short clip and reads its encoding back. Runs off the main
-    /// actor so `startRunning()` never blocks the UI, and gives up after five
-    /// seconds rather than leaving the scan stuck on one camera.
+    private var activeRecorder: TestClipRecorder?
+
     private func recordTestClip(device: AVCaptureDevice) async -> TestClipResult? {
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + ".mov")
-        let deviceID = device.uniqueID
-        return await withTimeout(.seconds(5)) {
-            await TestClipRecording.record(deviceID: deviceID, to: outputURL)
-        } ?? nil
+
+        return await withCheckedContinuation { continuation in
+            var didResume = false
+            let lock = NSLock()
+
+            func safeResume(_ result: TestClipResult?) {
+                lock.lock()
+                guard !didResume else {
+                    lock.unlock()
+                    return
+                }
+                didResume = true
+                lock.unlock()
+                continuation.resume(returning: result)
+            }
+
+            let recorder = TestClipRecorder(device: device, outputURL: outputURL) { result in
+                safeResume(result)
+            }
+            self.activeRecorder = recorder
+            recorder.start()
+
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5.0) {
+                safeResume(nil)
+            }
+        }
+        activeRecorder = nil
     }
 
-    /// Listens to the microphone for one second and reports the first
-    /// buffer's format. Same off-main, bounded shape as the clip test.
+    private var activeAudioRecorder: TestAudioRecorder?
+
     private func recordTestAudio(device: AVCaptureDevice) async -> TestAudioResult? {
-        let deviceID = device.uniqueID
-        return await withTimeout(.seconds(3)) {
-            await TestAudioRecording.record(deviceID: deviceID)
-        } ?? nil
+        let outputURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString + ".m4a")
+
+        return await withCheckedContinuation { continuation in
+            var didResume = false
+            let lock = NSLock()
+
+            func safeResume(_ result: TestAudioResult?) {
+                lock.lock()
+                guard !didResume else { lock.unlock(); return }
+                didResume = true
+                lock.unlock()
+                continuation.resume(returning: result)
+            }
+
+            let recorder = TestAudioRecorder(device: device, outputURL: outputURL) { result in
+                safeResume(result)
+            }
+            self.activeAudioRecorder = recorder
+            recorder.start()
+
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3.0) {
+                safeResume(nil)
+            }
+        }
+        activeAudioRecorder = nil
     }
 
     private func gatherWebFingerprint() async -> WebFingerprintSpec {
-        let config = WKWebViewConfiguration()
-        let wv = WKWebView(frame: CGRect(x: 0, y: 0, width: 375, height: 812), configuration: config)
-        wv.customUserAgent = StyleSheetProvider.safariUserAgent
-        self.webView = wv
-        defer { self.webView = nil }
+        return await withCheckedContinuation { continuation in
+            let config = WKWebViewConfiguration()
+            let wv = WKWebView(frame: CGRect(x: 0, y: 0, width: 375, height: 812), configuration: config)
+            wv.customUserAgent = StyleSheetProvider.safariUserAgent
+            self.webView = wv
 
-        let js = """
+            let js = """
             (function(){
                 var c=document.createElement('canvas');
                 var gl=c.getContext('webgl')||c.getContext('experimental-webgl');
@@ -517,54 +553,54 @@ final class SetupService {
             })();
             """
 
-        wv.loadHTMLString("<html><body></body></html>", baseURL: nil)
+            wv.loadHTMLString("<html><body></body></html>", baseURL: nil)
 
-        // The blank page needs a moment to exist before the script can run
-        // against it; this pause is part of the scan's own task, so cancelling
-        // the scan cancels the wait.
-        try? await Task.sleep(for: .milliseconds(500))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                wv.evaluateJavaScript(js) { result, error in
+                    // Honest fallback: if the WebView reading failed, the spec
+                    // carries empty values and an explicit `wasMeasured == false`
+                    // instead of invented numbers presented as a real scan.
+                    var spec = WebFingerprintSpec(
+                        userAgent: "", platform: "", language: "",
+                        languages: [], hardwareConcurrency: 0,
+                        deviceMemory: 0, maxTouchPoints: 0,
+                        screenWidth: 0, screenHeight: 0,
+                        screenColorDepth: 0, devicePixelRatio: 1,
+                        timezoneOffset: 0, timezone: "",
+                        doNotTrack: nil, vendor: "",
+                        rendererInfo: "", vendorInfo: "", webglVersion: "",
+                        wasMeasured: false
+                    )
 
-        // Honest fallback: if the WebView reading failed, the spec carries
-        // empty values and an explicit `wasMeasured == false` instead of
-        // invented numbers presented as a real scan.
-        var spec = WebFingerprintSpec(
-            userAgent: "", platform: "", language: "",
-            languages: [], hardwareConcurrency: 0,
-            deviceMemory: 0, maxTouchPoints: 0,
-            screenWidth: 0, screenHeight: 0,
-            screenColorDepth: 0, devicePixelRatio: 1,
-            timezoneOffset: 0, timezone: "",
-            doNotTrack: nil, vendor: "",
-            rendererInfo: "", vendorInfo: "", webglVersion: "",
-            wasMeasured: false
-        )
+                    if let jsonStr = result as? String,
+                       let data = jsonStr.data(using: .utf8),
+                       let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                        spec.userAgent = dict["userAgent"] as? String ?? ""
+                        spec.platform = dict["platform"] as? String ?? ""
+                        spec.language = dict["language"] as? String ?? ""
+                        spec.languages = dict["languages"] as? [String] ?? []
+                        spec.hardwareConcurrency = dict["hardwareConcurrency"] as? Int ?? 0
+                        spec.deviceMemory = dict["deviceMemory"] as? Int ?? 0
+                        spec.maxTouchPoints = dict["maxTouchPoints"] as? Int ?? 0
+                        spec.screenWidth = dict["screenWidth"] as? Int ?? 0
+                        spec.screenHeight = dict["screenHeight"] as? Int ?? 0
+                        spec.screenColorDepth = dict["screenColorDepth"] as? Int ?? 0
+                        spec.devicePixelRatio = dict["devicePixelRatio"] as? Double ?? 1
+                        spec.timezoneOffset = dict["timezoneOffset"] as? Int ?? 0
+                        spec.timezone = dict["timezone"] as? String ?? ""
+                        spec.doNotTrack = dict["doNotTrack"] as? String
+                        spec.vendor = dict["vendor"] as? String ?? ""
+                        spec.rendererInfo = dict["rendererInfo"] as? String ?? ""
+                        spec.vendorInfo = dict["vendorInfo"] as? String ?? ""
+                        spec.webglVersion = dict["webglVersion"] as? String ?? ""
+                        spec.wasMeasured = true
+                    }
 
-        let result = try? await wv.evaluateJavaScript(js)
-        if let jsonStr = result as? String,
-           let data = jsonStr.data(using: .utf8),
-           let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            spec.userAgent = dict["userAgent"] as? String ?? ""
-            spec.platform = dict["platform"] as? String ?? ""
-            spec.language = dict["language"] as? String ?? ""
-            spec.languages = dict["languages"] as? [String] ?? []
-            spec.hardwareConcurrency = dict["hardwareConcurrency"] as? Int ?? 0
-            spec.deviceMemory = dict["deviceMemory"] as? Int ?? 0
-            spec.maxTouchPoints = dict["maxTouchPoints"] as? Int ?? 0
-            spec.screenWidth = dict["screenWidth"] as? Int ?? 0
-            spec.screenHeight = dict["screenHeight"] as? Int ?? 0
-            spec.screenColorDepth = dict["screenColorDepth"] as? Int ?? 0
-            spec.devicePixelRatio = dict["devicePixelRatio"] as? Double ?? 1
-            spec.timezoneOffset = dict["timezoneOffset"] as? Int ?? 0
-            spec.timezone = dict["timezone"] as? String ?? ""
-            spec.doNotTrack = dict["doNotTrack"] as? String
-            spec.vendor = dict["vendor"] as? String ?? ""
-            spec.rendererInfo = dict["rendererInfo"] as? String ?? ""
-            spec.vendorInfo = dict["vendorInfo"] as? String ?? ""
-            spec.webglVersion = dict["webglVersion"] as? String ?? ""
-            spec.wasMeasured = true
+                    self.webView = nil
+                    continuation.resume(returning: spec)
+                }
+            }
         }
-
-        return spec
     }
 
     private func deviceTypeLabel(_ type: AVCaptureDevice.DeviceType) -> String {
@@ -582,192 +618,224 @@ final class SetupService {
     }
 }
 
-// MARK: - Test clip
+nonisolated private final class TestClipRecorder: NSObject, AVCaptureFileOutputRecordingDelegate, @unchecked Sendable {
+    private let session = AVCaptureSession()
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private let device: AVCaptureDevice
+    private let outputURL: URL
+    private let completion: @Sendable (SetupService.TestClipResult?) -> Void
+    private let sessionQueue = DispatchQueue(label: "com.app.testclip")
+    private var timer: DispatchSourceTimer?
+    private var hasCompleted = false
+    private let completionLock = NSLock()
 
-/// One short recording, owned entirely by the task that runs it.
-///
-/// The session, output and device live as locals of `record`, so nothing
-/// AVFoundation owns is ever shared. The only thing that crosses a thread is
-/// the finished file's URL, handed back through a stream the delegate proxy
-/// feeds exactly once.
-nonisolated private enum TestClipRecording {
-    /// Forwards AVFoundation's recording callback into a stream and holds
-    /// nothing else, so it is trivially safe to hand across threads.
-    private final class Delegate: NSObject, AVCaptureFileOutputRecordingDelegate, Sendable {
-        private let finished: AsyncStream<URL?>.Continuation
-
-        init(finished: AsyncStream<URL?>.Continuation) {
-            self.finished = finished
-            super.init()
-        }
-
-        func fileOutput(
-            _ output: AVCaptureFileOutput,
-            didFinishRecordingTo outputFileURL: URL,
-            from connections: [AVCaptureConnection],
-            error: (any Error)?
-        ) {
-            // Hitting `maxRecordedDuration` is reported as an error even
-            // though the file is complete, so the file decides, not the error.
-            let written = FileManager.default.fileExists(atPath: outputFileURL.path)
-            finished.yield(written ? outputFileURL : nil)
-            finished.finish()
-        }
+    init(device: AVCaptureDevice, outputURL: URL, completion: @escaping @Sendable (SetupService.TestClipResult?) -> Void) {
+        self.device = device
+        self.outputURL = outputURL
+        self.completion = completion
+        super.init()
     }
 
-    @concurrent
-    static func record(deviceID: String, to outputURL: URL) async -> SetupService.TestClipResult? {
-        guard let device = AVCaptureDevice(uniqueID: deviceID),
-              let input = try? AVCaptureDeviceInput(device: device) else { return nil }
-
-        let session = AVCaptureSession()
-        let movieOutput = AVCaptureMovieFileOutput()
-        let (finished, continuation) = AsyncStream<URL?>.makeStream()
-        let delegate = Delegate(finished: continuation)
-
-        session.beginConfiguration()
-        session.sessionPreset = .high
-        if session.canAddInput(input) { session.addInput(input) }
-        movieOutput.maxRecordedDuration = CMTime(seconds: 1.5, preferredTimescale: 600)
-        if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
-        session.commitConfiguration()
-
-        session.startRunning()
-        guard session.isRunning else {
-            continuation.finish()
-            return nil
+    private func safeComplete(_ result: SetupService.TestClipResult?) {
+        completionLock.lock()
+        guard !hasCompleted else {
+            completionLock.unlock()
+            return
         }
-        defer { session.stopRunning() }
-
-        movieOutput.startRecording(to: outputURL, recordingDelegate: delegate)
-
-        // The duration cap ends the recording by itself and the delegate is
-        // called exactly once per recording, so this wait ends on its own. A
-        // camera that never delivers a frame is cut off by the caller's
-        // timeout: cancelling this task ends the loop early.
-        var fileURL: URL?
-        for await url in finished {
-            fileURL = url
-            break
-        }
-        if movieOutput.isRecording {
-            // Cut off mid-recording: close the file before the session goes.
-            movieOutput.stopRecording()
-        }
-        guard let fileURL, !Task.isCancelled else {
-            // Nothing usable came back; do not leave a stub in the temp folder.
-            try? FileManager.default.removeItem(at: outputURL)
-            return nil
-        }
-        return await describe(fileURL)
+        hasCompleted = true
+        completionLock.unlock()
+        completion(result)
     }
 
-    /// Reads back what the camera actually encoded.
-    private static func describe(_ url: URL) async -> SetupService.TestClipResult {
-        let asset = AVURLAsset(url: url)
-        let duration = CMTimeGetSeconds((try? await asset.load(.duration)) ?? .zero)
+    func start() {
+        sessionQueue.async { [self] in
+            session.beginConfiguration()
+            session.sessionPreset = .high
 
-        var bitrate = 0
-        var codec = "h264"
-        var colorPrimaries: String?
-        var transferFunction: String?
-        var colorMatrix: String?
-        var profileLevel: String?
+            guard let input = try? AVCaptureDeviceInput(device: device) else {
+                session.commitConfiguration()
+                safeComplete(nil)
+                return
+            }
 
-        if let track = try? await asset.loadTracks(withMediaType: .video).first {
-            bitrate = Int((try? await track.load(.estimatedDataRate)) ?? 0)
-            let descriptions = (try? await track.load(.formatDescriptions)) ?? []
-            for description in descriptions {
-                switch CMFormatDescriptionGetMediaSubType(description) {
-                case kCMVideoCodecType_HEVC: codec = "hevc"
-                case kCMVideoCodecType_H264: codec = "h264"
-                default: break
+            if session.canAddInput(input) { session.addInput(input) }
+
+            movieOutput.maxRecordedDuration = CMTime(seconds: 1.5, preferredTimescale: 600)
+            if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
+
+            session.commitConfiguration()
+            session.startRunning()
+
+            guard session.isRunning else {
+                safeComplete(nil)
+                return
+            }
+
+            movieOutput.startRecording(to: outputURL, recordingDelegate: self)
+
+            let t = DispatchSource.makeTimerSource(queue: sessionQueue)
+            t.schedule(deadline: .now() + 2.5)
+            t.setEventHandler { [weak self] in
+                guard let self else { return }
+                if self.movieOutput.isRecording {
+                    self.movieOutput.stopRecording()
+                } else {
+                    self.session.stopRunning()
+                    self.safeComplete(nil)
                 }
-                let extensions = CMFormatDescriptionGetExtensions(description) as? [String: Any]
-                colorPrimaries = extensions?["ColorPrimaries"] as? String
-                transferFunction = extensions?["TransferFunction"] as? String
-                colorMatrix = extensions?["YCbCrMatrix"] as? String
-                profileLevel = extensions?["ProfileLevel"] as? String
+            }
+            t.resume()
+            timer = t
+        }
+    }
+
+    nonisolated func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL, from connections: [AVCaptureConnection], error: (any Error)?) {
+        timer?.cancel()
+        timer = nil
+        session.stopRunning()
+
+        guard error == nil, FileManager.default.fileExists(atPath: outputFileURL.path) else {
+            safeComplete(nil)
+            return
+        }
+
+        Task {
+            let asset = AVURLAsset(url: outputFileURL)
+            let durationVal = (try? await asset.load(.duration)) ?? .zero
+            let duration = CMTimeGetSeconds(durationVal)
+
+            var bitrate = 0
+            var codec = "h264"
+            var colorPrimaries: String?
+            var transferFunction: String?
+            var colorMatrix: String?
+            var profileLevel: String?
+
+            if let track = try? await asset.loadTracks(withMediaType: .video).first {
+                let estimatedRate = (try? await track.load(.estimatedDataRate)) ?? 0
+                bitrate = Int(estimatedRate)
+                let descs = (try? await track.load(.formatDescriptions)) ?? []
+                for desc in descs {
+                let subType = CMFormatDescriptionGetMediaSubType(desc)
+                if subType == kCMVideoCodecType_HEVC {
+                    codec = "hevc"
+                } else if subType == kCMVideoCodecType_H264 {
+                    codec = "h264"
+                }
+
+                let extensions = CMFormatDescriptionGetExtensions(desc) as? [String: Any]
+                colorPrimaries = extensions?["ColorPrimaries" as String] as? String
+                transferFunction = extensions?["TransferFunction" as String] as? String
+                colorMatrix = extensions?["YCbCrMatrix" as String] as? String
+                profileLevel = extensions?["ProfileLevel" as String] as? String
             }
         }
 
-        return SetupService.TestClipResult(
-            url: url,
-            bitrate: bitrate,
-            duration: duration,
-            codec: codec,
-            colorPrimaries: colorPrimaries,
-            transferFunction: transferFunction,
-            colorMatrix: colorMatrix,
-            profileLevel: profileLevel
-        )
+            let result = SetupService.TestClipResult(
+                url: outputFileURL,
+                bitrate: bitrate,
+                duration: duration,
+                codec: codec,
+                colorPrimaries: colorPrimaries,
+                transferFunction: transferFunction,
+                colorMatrix: colorMatrix,
+                profileLevel: profileLevel
+            )
+            safeComplete(result)
+        }
     }
 }
 
-// MARK: - Test audio
+nonisolated private final class TestAudioRecorder: @unchecked Sendable {
+    private let session = AVCaptureSession()
+    private let audioOutput = AVCaptureAudioDataOutput()
+    private let device: AVCaptureDevice
+    private let outputURL: URL
+    private let completion: @Sendable (SetupService.TestAudioResult?) -> Void
+    private let sessionQueue = DispatchQueue(label: "com.app.testaudio")
+    private var hasCompleted = false
+    private let completionLock = NSLock()
+    private var sampleRate: Double = 0
+    private var bitDepth: Int = 0
+    private var channelCount: Int = 0
+    private var delegate: AudioDelegate?
 
-/// One second of microphone input, reduced to the first buffer's format.
-nonisolated private enum TestAudioRecording {
-    /// Reports the first buffer's format into a stream and then goes quiet.
-    private final class Delegate: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, Sendable {
-        private let formats: AsyncStream<SetupService.TestAudioResult>.Continuation
-
-        init(formats: AsyncStream<SetupService.TestAudioResult>.Continuation) {
-            self.formats = formats
-            super.init()
-        }
-
-        func captureOutput(
-            _ output: AVCaptureOutput,
-            didOutput sampleBuffer: CMSampleBuffer,
-            from connection: AVCaptureConnection
-        ) {
-            guard let description = CMSampleBufferGetFormatDescription(sampleBuffer),
-                  let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee else { return }
-            // Every later buffer is dropped by the stream's one-item buffer;
-            // the first is all the scan needs.
-            formats.yield(SetupService.TestAudioResult(
-                sampleRate: asbd.mSampleRate,
-                bitDepth: Int(asbd.mBitsPerChannel),
-                channelCount: Int(asbd.mChannelsPerFrame)
-            ))
-            formats.finish()
-        }
+    init(device: AVCaptureDevice, outputURL: URL, completion: @escaping @Sendable (SetupService.TestAudioResult?) -> Void) {
+        self.device = device
+        self.outputURL = outputURL
+        self.completion = completion
     }
 
-    @concurrent
-    static func record(deviceID: String) async -> SetupService.TestAudioResult? {
-        guard let device = AVCaptureDevice(uniqueID: deviceID),
-              let input = try? AVCaptureDeviceInput(device: device) else { return nil }
+    private func safeComplete(_ result: SetupService.TestAudioResult?) {
+        completionLock.lock()
+        guard !hasCompleted else { completionLock.unlock(); return }
+        hasCompleted = true
+        completionLock.unlock()
+        completion(result)
+    }
 
-        let session = AVCaptureSession()
-        let audioOutput = AVCaptureAudioDataOutput()
-        let (formats, continuation) = AsyncStream<SetupService.TestAudioResult>.makeStream(
-            bufferingPolicy: .bufferingOldest(1)
-        )
-        let delegate = Delegate(formats: continuation)
-        let sampleQueue = DispatchQueue(label: "com.app.testaudio.samples")
+    func start() {
+        sessionQueue.async { [self] in
+            session.beginConfiguration()
 
-        session.beginConfiguration()
-        if session.canAddInput(input) { session.addInput(input) }
-        audioOutput.setSampleBufferDelegate(delegate, queue: sampleQueue)
-        if session.canAddOutput(audioOutput) { session.addOutput(audioOutput) }
-        session.commitConfiguration()
-
-        session.startRunning()
-        guard session.isRunning else {
-            continuation.finish()
-            return nil
-        }
-        defer { session.stopRunning() }
-
-        // Silence for a whole second means the microphone never spoke up.
-        return await withTimeout(.seconds(1)) {
-            for await format in formats {
-                return format
+            guard let input = try? AVCaptureDeviceInput(device: device) else {
+                session.commitConfiguration()
+                safeComplete(nil)
+                return
             }
-            return nil
-        } ?? nil
+
+            if session.canAddInput(input) { session.addInput(input) }
+
+            let del = AudioDelegate { [weak self] sr, bd, ch in
+                guard let self else { return }
+                self.sampleRate = sr
+                self.bitDepth = bd
+                self.channelCount = ch
+            }
+            self.delegate = del
+            audioOutput.setSampleBufferDelegate(del, queue: sessionQueue)
+            if session.canAddOutput(audioOutput) { session.addOutput(audioOutput) }
+
+            session.commitConfiguration()
+            session.startRunning()
+
+            DispatchQueue.global().asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                guard let self else { return }
+                self.session.stopRunning()
+                self.safeComplete(SetupService.TestAudioResult(
+                    sampleRate: self.sampleRate,
+                    bitDepth: self.bitDepth,
+                    channelCount: self.channelCount
+                ))
+            }
+        }
+    }
+}
+
+nonisolated private final class AudioDelegate: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
+    private let capturedLock = NSLock()
+    private var _captured = false
+    private var captured: Bool {
+        get { capturedLock.lock(); defer { capturedLock.unlock() }; return _captured }
+        set { capturedLock.lock(); _captured = newValue; capturedLock.unlock() }
+    }
+    let onCapture: @Sendable (Double, Int, Int) -> Void
+
+    init(onCapture: @escaping @Sendable (Double, Int, Int) -> Void) {
+        self.onCapture = onCapture
+        super.init()
+    }
+
+    nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard !captured else { return }
+        captured = true
+
+        guard let formatDesc = CMSampleBufferGetFormatDescription(sampleBuffer) else { return }
+        let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(formatDesc)?.pointee
+        let sr = asbd?.mSampleRate ?? 0
+        let bd = Int(asbd?.mBitsPerChannel ?? 0)
+        let ch = Int(asbd?.mChannelsPerFrame ?? 0)
+        onCapture(sr, bd, ch)
     }
 }
 

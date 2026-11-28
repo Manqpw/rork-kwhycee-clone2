@@ -1,0 +1,685 @@
+14c14,16
+<         var maskWrappersAsNative: Bool = false
+---
+>         /// Reports remaining wrappers as built-in code. On by default: every hook
+>     /// is masked through the shared disguise.
+>     var maskWrappersAsNative: Bool = true
+57c59
+<             Object.defineProperty(navigator,'standalone',{get:function(){return false;},configurable:true,enumerable:true});
+---
+>             Object.defineProperty(navigator,'standalone',{get:maskNative(function(){return false;},'get standalone'),configurable:true,enumerable:true});
+63c65,68
+<             window.safari={pushNotification:{permission:function(){return'default';},requestPermission:function(u,c){if(c)c('default');}}};
+---
+>             window.safari={pushNotification:{
+>                 permission:maskNative(function permission(){return'default';},'permission'),
+>                 requestPermission:maskNative(function requestPermission(u,c){if(c)c('default');},'requestPermission')
+>             }};
+95a101,102
+>     _s._pcA=null;
+>     _s._pcB=null;
+99a107,109
+>     // Marks one force re-inject, so a slow rebuild that lands after a newer
+>     // press or a switch-off is dropped instead of overwriting the feed.
+>     _s._rin=0;
+106a117,121
+>     // The later profile scripts pull the native disguise off this state, so it
+>     // is exposed only after the state object itself exists. Placing these
+>     // above the state creation throws before any hook is installed.
+>     _s._asNative=asNative;
+>     _s._firstTouch=firstTouch;
+131a147,152
+>     // Pipeline error capture. Off means the page never posts a failure.
+>     _s.errs=false;
+>     // Armed request gate. True only while media is switching on and its full
+>     // state is still in flight; a camera request fired inside that gap holds
+>     // instead of falling through to the real camera.
+>     _s.arm=false;
+134,137c155,166
+<     _s.fc=[1,0.5,0.5];
+<     _s.fc2=[1,0.5,0.5];
+<     _s.bc=[1,0.5,0.5];
+<     _s.bc2=[1,0.5,0.5];
+---
+>     // Per-still framing, kept apart for each frame shape: a still framed for a
+>     // widescreen ask is framed wrongly for a 4:3 one. An empty map is the
+>     // untouched cover-fit for every shape, which is what the old single
+>     // identity crop was.
+>     _s.fc={};
+>     _s.fc2={};
+>     _s.bc={};
+>     _s.bc2={};
+>     // Live zoom for a running video feed. Stills keep theirs in the maps above;
+>     // a clip takes it live and forgets it when the feed changes.
+>     _s.lzf=1;
+>     _s.lzb=1;
+166a196,209
+>     // Every frame of a same-origin page runs this script, but each frame would
+>     // keep its own mark tables. A checker that reads one frame's wrappers
+>     // through another frame's toString then sees raw source, so the tables
+>     // live on the top frame's state and every frame adopts them from there.
+>     try{
+>         var _topGuard=window.top&&window.top[_sk];
+>         var _topState=_topGuard?_topGuard(_tok):null;
+>         if(_topState&&_topState._nat){_nat=_topState._nat;_natName=_topState._natName;}
+>         else{_s._nat=_nat;_s._natName=_natName;}
+>     }catch(e){_s._nat=_nat;_s._natName=_natName;}
+> 
+>     // JavaScriptCore's own wording, indent included. The escapes are doubled
+>     // because this file's Swift literal processes them before the page sees it.
+>     function nativeText(n){return 'function '+n+'() {\\n    [native code]\\n}';}
+178,181c221
+<                         // JavaScriptCore's own wording, indent included. The
+<                         // escapes are doubled because this file's Swift literal
+<                         // processes them before the page ever sees the text.
+<                         return 'function '+n+'() {\\n    [native code]\\n}';
+---
+>                         return nativeText(n);
+184c224,233
+<                 return origTS.call(this);
+---
+>                 try{
+>                     var src=origTS.call(this);
+>                     // Safety net for a wrapper of ours that reached a page
+>                     // unmarked (a frame whose tables could not be shared): its
+>                     // source carries these markers, a real built-in never does.
+>                     if(typeof src==='string'&&(src.indexOf('_nat')>=0||src.indexOf('fsl_')>=0)){
+>                         return nativeText((this&&this.name)||'');
+>                     }
+>                     return src;
+>                 }catch(e){return '';}
+191a241,244
+>     // Hooks are coming whenever masking is on, so the patch is in place before
+>     // any page code can capture a clean toString.
+>     if(_s.mask)ensureNativeToString();
+> 
+440a494,501
+>                 // The frame really being drawn into, which is what the app's
+>                 // live zoom and its framing have to act on. Taken off the
+>                 // canvas rather than the request, because a request that named
+>                 // no size is answered from the camera's own default.
+>                 if(s._lv&&s._lv.cnv){
+>                     msg.cw=s._lv.cnv.width||0;
+>                     msg.ch=s._lv.cnv.height||0;
+>                 }
+486a548,563
+>     // Pipeline error capture. Posts a swallowed failure over the private status
+>     // channel so the app's own log can show it. Gated on `errs`, so with the
+>     // switch off this is one boolean check — and nothing ever crosses the
+>     // bridge. Nothing here is installed on any prototype: it is an internal
+>     // helper only our own catch blocks call.
+>     function fslErr(where,e){
+>         try{
+>             var s=gs();
+>             if(!s||!s.errs)return;
+>             var mh=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.fslStatus;
+>             if(!mh)return;
+>             var msg=(e&&(e.message||e.name))||String(e||'unknown');
+>             mh.postMessage({err:true,w:String(where||'').slice(0,24),m:String(msg).slice(0,160)});
+>         }catch(e2){}
+>     }
+> 
+650c727,733
+<         if(did&&!knownDeviceId(did))return 'deviceId';
+---
+>         // An id outside the audited set still names our camera while the gate
+>         // holds media: the page can only have learned it from a list the app
+>         // itself showed — the granted surfaces, a profile snapshot, or a
+>         // native enumerate that ran before the grant. Real hardware never
+>         // refuses an id its own list carried, so neither do we; the id picks
+>         // the facing where it can and the default camera serves the rest.
+>         if(did&&!knownDeviceId(did)&&!hasAnyMedia(s))return 'deviceId';
+724c807,819
+<     function stillCropFor(isBack,slot){
+---
+>     // Which of the four frame shapes this canvas is. FrameShape.swift uses the
+>     // same boundaries, so the app and the page always pick the same framing --
+>     // a change to these numbers must land there as well.
+>     function frameShapeKey(cw,ch){
+>         if(!(cw>0)||!(ch>0))return 'w';
+>         var a=cw/ch;
+>         if(a>=1.55)return 'w';
+>         if(a>=1.15)return 'f';
+>         if(a>0.87)return 's';
+>         return 'p';
+>     }
+> 
+>     function stillCropFor(isBack,slot,cw,ch){
+727c822,824
+<         var arr=isBack?(slot===1?s.bc2:s.bc):(slot===1?s.fc2:s.fc);
+---
+>         var map=isBack?(slot===1?s.bc2:s.bc):(slot===1?s.fc2:s.fc);
+>         if(!map)return null;
+>         var arr=map[frameShapeKey(cw,ch)];
+734a832,840
+>     // A running clip's live zoom. 1 is the cover-fit every video has always
+>     // been drawn at, so an untouched feed draws exactly as it did before.
+>     function videoZoomFor(isBack){
+>         var s=gs();
+>         if(!s)return 1;
+>         var z=+(isBack?s.lzb:s.lzf);
+>         return (z>0)?z:1;
+>     }
+> 
+992a1099,1100
+>         if(s._pcA){try{s._pcA.close();}catch(e){}s._pcA=null;}
+>         if(s._pcB){try{s._pcB.close();}catch(e){}s._pcB=null;}
+1001c1109
+<             Object.defineProperty(track,'label',{configurable:true,enumerable:true,get:function(){return label;}});
+---
+>             Object.defineProperty(track,'label',{configurable:true,enumerable:true,get:maskNative(function(){return label;},'get label')});
+1264c1372
+<                 track.getSettings=function(){
+---
+>                 track.getSettings=maskNative(function getSettings(){
+1271c1379
+<                 };
+---
+>                 },'getSettings');
+1276a1385,1448
+>     // ---- A genuine track for the canvas feed -------------------------------
+>     // A canvas stream's track is a CanvasCaptureMediaStreamTrack, and that
+>     // constructor name is a hard flag on trust scanners. The canvas stream is
+>     // therefore looped through a local WebRTC pair, so the page receives an
+>     // ordinary remote MediaStreamTrack — the same class a hardware camera
+>     // produces. Falls back to the canvas track if the pair cannot form.
+>     function loopbackTrack(stream){
+>         return new Promise(function(resolve){
+>             var src=stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null;
+>             if(!src||typeof RTCPeerConnection==='undefined'){resolve(src);return;}
+>             var pc1=null,pc2=null,done=false;
+>             var settle=function(track){
+>                 if(done)return;done=true;
+>                 if(!track||track===src){try{if(pc1)pc1.close();if(pc2)pc2.close();}catch(e){}}
+>                 resolve(track||src);
+>             };
+>             try{
+>                 var s=gs();
+>                 pc1=new RTCPeerConnection();
+>                 pc2=new RTCPeerConnection();
+>                 if(s){s._pcA=pc1;s._pcB=pc2;}
+>                 pc1.onicecandidate=function(e){if(e.candidate){try{pc2.addIceCandidate(e.candidate);}catch(x){}}};
+>                 pc2.onicecandidate=function(e){if(e.candidate){try{pc1.addIceCandidate(e.candidate);}catch(x){}}};
+>                 pc2.ontrack=function(e){
+>                     try{
+>                         var rt=(e.receiver&&e.receiver.track)||(e.track||null);
+>                         if(!rt){settle(null);return;}
+>                         // A remote track only carries picture once it unmutes.
+>                         // Handing one over sooner is what served a page a frozen
+>                         // track on real hardware, so the plain canvas track wins
+>                         // if nothing unmutes in time.
+>                         if(rt.muted===false){settle(rt);return;}
+>                         var gave=false;
+>                         var give=function(){if(gave)return;gave=true;try{rt.removeEventListener('unmute',give);}catch(x){}settle(rt);};
+>                         try{rt.addEventListener('unmute',give);}catch(x){settle(rt);return;}
+>                         setTimeout(function(){settle(null);},1500);
+>                     }catch(x){settle(null);}
+>                 };
+>                 pc1.addTrack(src,stream);
+>                 pc1.createOffer().then(function(off){return pc1.setLocalDescription(off);})
+>                     .then(function(){return pc2.setRemoteDescription(pc1.localDescription);})
+>                     .then(function(){return pc2.createAnswer();})
+>                     .then(function(ans){return pc2.setLocalDescription(ans);})
+>                     .then(function(){return pc1.setRemoteDescription(pc2.localDescription);})
+>                     .catch(function(){settle(null);});
+>                 setTimeout(function(){settle(null);},2500);
+>             }catch(e){fslErr('loopback',e);settle(null);}
+>         });
+>     }
+> 
+>     // The feed the page receives: the canvas looped through the pair when that
+>     // works on this device, and the untouched canvas stream when it does not --
+>     // exactly what a feed was before the pair existed, so no device is ever
+>     // left holding a track that cannot draw.
+>     function loopedStream(st,facing){
+>         return loopbackTrack(st).then(function(t){
+>             var out=st;
+>             try{
+>                 if(t&&t!==st.getVideoTracks()[0])out=new MediaStream([t]);
+>             }catch(e){out=st;}
+>             return patchTrack(out,facing);
+>         });
+>     }
+> 
+1290c1462
+<                 var crop=stillCropFor(isBack,slot);
+---
+>                 var crop=stillCropFor(isBack,slot,cw,ch);
+1328a1501
+>                     s._tick=nowMs();
+1330c1503
+<                     var cropNow=stillCropFor(isBack,slot);
+---
+>                     var cropNow=stillCropFor(isBack,slot,cw,ch);
+1367c1540
+<                 resolve(patchTrack(st,requestedFacing));
+---
+>                 loopedStream(st,requestedFacing).then(resolve);
+1398a1572
+>                         var z0=videoZoomFor(isBack);
+1400c1574,1575
+<                         var dw=vw*scale,dh=vh*scale;
+---
+>                         var dw=vw*scale*z0,dh=vh*scale*z0;
+>                         if(z0<1)ctx.clearRect(0,0,cw,ch);
+1405a1581
+>                         var lay={k:'v',vid:vid,src:vidUrl,blob:(src!==vidUrl)?src:null,lz:z0};
+1409c1585
+<                             lay:{k:'v',vid:vid,src:vidUrl,blob:(src!==vidUrl)?src:null}
+---
+>                             lay:lay
+1411a1588
+>                             s._tick=nowMs();
+1415c1592,1596
+<                             var sc2=Math.max(cw2/vw2,ch2/vh2);
+---
+>                             // Read live so a zoom press lands on the very next
+>                             // frame without rebuilding anything.
+>                             var z2=videoZoomFor(isBack);
+>                             lay.lz=z2;
+>                             var sc2=Math.max(cw2/vw2,ch2/vh2)*z2;
+1416a1598
+>                             if(z2<1)ctx.clearRect(0,0,cw2,ch2);
+1421c1603
+<                         resolve(patchTrack(st,requestedFacing));
+---
+>                         loopedStream(st,requestedFacing).then(resolve);
+1463c1645,1647
+<             var z=o?(o.zoom||1):1;
+---
+>             // The fade's own zoom, times the user's live zoom. A clip at 1 is
+>             // the plain cover-fit every video has always been drawn at.
+>             var z=(o?(o.zoom||1):1)*(lay.lz||1);
+1467c1651,1653
+<             if(o&&o.clear)ctx.clearRect(0,0,cw,ch);
+---
+>             // Zoomed out the clip no longer covers the frame, so the previous
+>             // frame's pixels must not survive around it.
+>             if((o&&o.clear)||z<1)ctx.clearRect(0,0,cw,ch);
+1483a1670,1692
+>     // A still's framing can change while it is on screen -- the zoom buttons do
+>     // exactly that -- so a layer already handed over is re-measured when, and
+>     // only when, the framing it was built with is no longer the one in force.
+>     // Without this a still keeps the framing it was built with until the next
+>     // handover, which is what made a live change look like it had been ignored.
+>     function relayoutStill(lay,cw,ch){
+>         var s=gs();
+>         if(!s||!lay||lay.k!=='i'||!lay.img)return;
+>         var lv=s._lv;
+>         var isBack=!!(lv&&lv.facing==='environment');
+>         var slot=(typeof lay.slot==='number')?lay.slot:0;
+>         var c=stillCropFor(isBack,slot,cw,ch);
+>         var oz=lay.crop?lay.crop.z:1,opx=lay.crop?lay.crop.px:0.5,opy=lay.crop?lay.crop.py:0.5;
+>         var nz=c?c.z:1,npx=c?c.px:0.5,npy=c?c.py:0.5;
+>         if(oz===nz&&opx===npx&&opy===npy)return;
+>         var cs=coverSize(lay.img.naturalWidth,lay.img.naturalHeight,cw,ch);
+>         var dw=cs.w*nz,dh=cs.h*nz;
+>         lay.dw=dw;lay.dh=dh;
+>         lay.ox=c?((cw-dw)*npx-(cw-dw)*0.5):0;
+>         lay.oy=c?((ch-dh)*npy-(ch-dh)*0.5):0;
+>         lay.crop=c||null;
+>     }
+> 
+1487a1697
+>         relayoutStill(lay,cw,ch);
+1526c1736
+<                     var lay={k:'v',vid:vid,src:item.u,blob:blob};
+---
+>                     var lay={k:'v',vid:vid,src:item.u,blob:blob,lz:videoZoomFor(isBack)};
+1545c1755
+<                 var crop=stillCropFor(isBack,slot);
+---
+>                 var crop=stillCropFor(isBack,slot,cw,ch);
+1674a1885,1887
+>         // Before the motion branch, so a framing change lands even with
+>         // movement switched off.
+>         relayoutStill(lay,cw,ch);
+1676a1890,1893
+>             // Read live, exactly as the video's own first loop does. Without
+>             // this a clip keeps the zoom it was built with once it has been
+>             // handed over, so the buttons would stop moving it after a change.
+>             lay.lz=videoZoomFor(lv.facing==='environment');
+1765a1983,2081
+>     // The draw loop can end without booking another frame: a clip that paused or
+>     // ended stops its own loop, and a layer that went away mid-frame stops the
+>     // shared one. Nothing restarts either, which is what leaves a feed frozen on
+>     // the frame it last painted. Only ever one frame is booked, so asking for
+>     // another is safe whatever state the loop was in.
+>     function restartLoop(s){
+>         if(!s||!s.a)return;
+>         var lv=s._lv;
+>         if(!lv||!lv.lay)return;
+>         var lay=lv.lay;
+>         if(lay.k==='v'&&lay.vid){
+>             try{if(lay.vid.ended)lay.vid.currentTime=0;}catch(e){}
+>             try{var pr=lay.vid.play();if(pr&&pr.catch)pr.catch(function(){});}catch(e2){}
+>         }
+>         if(s._ri){cancelAnimationFrame(s._ri);s._ri=null;}
+>         s._ri=requestAnimationFrame(liveLoop);
+>     }
+> 
+>     // Drops what the feed is holding and draws the current queue item in again.
+>     //
+>     // Three failures this answers, all of which look the same from outside: a
+>     // handover that never finished, which freezes the picture and blocks Next
+>     // for good; a loop that stopped booking frames; and a layer built from media
+>     // the app has since replaced. The queue pointer is deliberately left alone,
+>     // so this repeats the item that should be showing rather than skipping past
+>     // it, and the site's own stream is never renegotiated -- the canvas it was
+>     // handed keeps running throughout.
+>     function forceReinject(){
+>         var s=gs();
+>         if(!s||!s.a)return 'idle';
+>         var lv=s._lv;
+>         if(!lv||!lv.cnv)return 'idle';
+>         var isBack=(lv.facing==='environment');
+>         var seq=isBack?(s.bseq||[]):(s.fseq||[]);
+> 
+>         // A handover stuck part-way is the one failure that also blocks Next,
+>         // so dropping it is worth doing on its own. Only the incoming layer is
+>         // ours to destroy: the outgoing one is what is still on screen.
+>         var cleared=false;
+>         if(s._fx){
+>             cleared=true;
+>             if(s._fx.inc&&s._fx.inc!==lv.lay)disposeLayer(s._fx.inc);
+>             s._fx=null;
+>             s._fxc=null;
+>         }
+> 
+>         var idx=-1;
+>         var cur=lv.lay;
+>         if(cur){
+>             for(var i=0;i<seq.length;i++){if(seq[i]&&seq[i].u===cur.src){idx=i;break;}}
+>             // Media the app has replaced carries a new address, so the slot the
+>             // layer was built for is what still identifies it.
+>             if(idx<0&&typeof cur.slot==='number'){
+>                 for(var j=0;j<seq.length;j++){if(seq[j]&&seq[j].i===cur.slot){idx=j;break;}}
+>             }
+>         }
+>         if(idx<0){
+>             var p=isBack?(s.bi||0):(s.fi||0);
+>             idx=(p<0||p>=seq.length)?0:p;
+>         }
+>         var item=seq[idx];
+>         if(!item||!item.u){
+>             restartLoop(s);
+>             return cleared?'cleared':'idle';
+>         }
+> 
+>         s._rin=(s._rin||0)+1;
+>         var mark=s._rin;
+>         // Built off to the side, exactly as a handover is, so a slow item can
+>         // never stall the feed that is running.
+>         loadLayer(item,lv.cnv.width,lv.cnv.height,isBack).then(function(nl){
+>             var st=gs();
+>             // A newer press, a switch-off, a reload or a handover started since
+>             // all win over this rebuild.
+>             if(!st||!st.a||st._lv!==lv||st._rin!==mark||st._fx){disposeLayer(nl);return;}
+>             var old=lv.lay;
+>             keepMoving(nl,lv.cnv.width,lv.cnv.height);
+>             paintLayer(nl,lv.ctx,lv.cnv.width,lv.cnv.height,{clear:true,alpha:1});
+>             lv.lay=nl;
+>             // The feed is looking at something new now, so it meters again.
+>             if(nl.rig)nl.rig.reAt=nowMs()-nl.rig.t0;
+>             lv.nextAt=nowMs()+lv.interval;
+>             st._ve=(nl.k==='v')?nl.vid:null;
+>             if(old&&old!==nl)disposeLayer(old);
+>             restartLoop(st);
+>         }).catch(function(){
+>             // The picture never changed, so leave what is on screen alone and
+>             // just make sure it is still being drawn.
+>             var st=gs();
+>             if(st)restartLoop(st);
+>         });
+> 
+>         // Repairs a stopped loop straight away rather than waiting on the load.
+>         restartLoop(s);
+>         return 'live';
+>     }
+> 
+>     _s._forceReinject=function(){try{return forceReinject();}catch(e){return 'idle';}};
+> 
+2023a2340,2387
+>             // Armed gate: media is switching on and its full state is still in
+>             // flight. A camera request fired inside that gap holds and is
+>             // served from the state once it lands — it can never fall through
+>             // to the real camera while the arm is up. Audio-only requests keep
+>             // the unchanged pass-through policy, and with media off the page
+>             // behaves exactly as before. The hold is event-driven: it re-checks
+>             // on the same device-change event the state landing dispatches,
+>             // with one expiry timer that answers exactly what real hardware
+>             // without permission answers.
+>             var wantsCam=constraints&&constraints.video;
+>             if(s.arm&&wantsCam){
+>                 return new Promise(function(res,rej){
+>                     var done=false;
+>                     var to=null;
+>                     var on=function(){
+>                         if(done)return;
+>                         var st=gs();
+>                         if(st&&st.a&&hasAnyMedia(st)){
+>                             done=true;
+>                             if(to)clearTimeout(to);
+>                             try{navigator.mediaDevices.removeEventListener('devicechange',on);}catch(e){}
+>                             MediaDevices.prototype.getUserMedia.call(self,constraints).then(res,rej);
+>                         }else if(!st||!st.arm){
+>                             done=true;
+>                             if(to)clearTimeout(to);
+>                             try{navigator.mediaDevices.removeEventListener('devicechange',on);}catch(e){}
+>                             rej(new DOMException('Permission dismissed','NotAllowedError'));
+>                         }
+>                     };
+>                     to=setTimeout(function(){
+>                         if(done)return;
+>                         done=true;
+>                         try{navigator.mediaDevices.removeEventListener('devicechange',on);}catch(e){}
+>                         rej(new DOMException('Permission dismissed','NotAllowedError'));
+>                     },1500);
+>                     try{
+>                         navigator.mediaDevices.addEventListener('devicechange',on);
+>                     }catch(e){
+>                         // If the hold machinery itself cannot run, the answer is
+>                         // still the no-camera one — never a pass-through.
+>                         done=true;
+>                         if(to)clearTimeout(to);
+>                         rej(new DOMException('Permission dismissed','NotAllowedError'));
+>                         return;
+>                     }
+>                     on();
+>                 });
+>             }
+2049c2413,2422
+<         if(s.ra||isVCam){
+---
+>         // The gate owns the camera. Reaching here means this page is granted
+>         // and the gate holds media, so every video request is ours to serve —
+>         // Replace All or Add Device alike. A pinned id that does not name one
+>         // of our two slots still came from a list this page was shown — the
+>         // granted surfaces or a native enumerate that ran before the grant —
+>         // and handing the request to the real camera would break both the
+>         // feed and the story, and the native answer can hang forever. The
+>         // pinned id picks the facing when it can; otherwise the facingMode
+>         // or the default does.
+>         {
+2098,2099d2470
+< 
+<         return origGUM.call(self,constraints);
+2101a2473,2487
+>     // Pipeline health, read by the app's own heartbeat through the state
+>     // accessor. Every answer is a plain comparison against references this
+>     // script captured itself, and the reader lives behind the state token,
+>     // so page code has no way in. Nothing here installs or wraps anything.
+>     _s._gumw=MediaDevices.prototype.getUserMedia;
+>     _s._enuw=MediaDevices.prototype.enumerateDevices;
+>     _s._health=function(){
+>         var out={a:_s.a?1:0,gum:0,enu:0,clk:1,live:_s._lv?1:0,frz:_s.frz?1:0,tick:0,hard:_s.hard?1:0};
+>         try{out.gum=(_s._gumw&&MediaDevices.prototype.getUserMedia===_s._gumw)?1:0;}catch(e){}
+>         try{out.enu=(_s._enuw&&MediaDevices.prototype.enumerateDevices===_s._enuw)?1:0;}catch(e){}
+>         try{if(_s._clk)out.clk=(HTMLInputElement.prototype.click===_s._clk)?1:0;}catch(e){}
+>         try{out.tick=_s._tick?Math.max(0,Math.round(nowMs()-_s._tick)):0;}catch(e){}
+>         return out;
+>     };
+> 
+2209,2212c2595,2599
+<                 // With hardening on we never leave a non-native `files` accessor behind,
+<                 // even if the genuine DataTransfer route failed.
+<                 if(s.hard)return;
+<                 Object.defineProperty(input,'files',{value:createFileList(f),writable:true,configurable:true});
+---
+>                 // A non-native own `files` accessor on the input is a hard flag
+>                 // on trust scanners. If the genuine setter path failed, the
+>                 // input stays empty — never leave a wrapped accessor behind.
+>                 fslErr('file',ex);
+>                 return;
+2245,2252c2632,2634
+<     function createFileList(file){
+<         var dt=new DataTransfer();
+<         dt.items.add(file);
+<         return dt.files;
+<     }
+< 
+<     // Makes a wrapper report itself as built-in code. Opt-in, because the disguise
+<     // is itself detectable in some engines.
+---
+>     // Makes a wrapper report itself as built-in code. The disguise is shared
+>     // across same-origin frames and itself reads as native, so a checker
+>     // probing wrapper sources through any frame's toString sees built-in code.
+2294a2677
+>         _s._clk=HTMLInputElement.prototype.click;
+2366c2749
+<     }catch(e){}
+---
+>     }catch(e){fslErr('patch',e);}
+2413,2416c2796,2799
+<         let eDid = deviceId.replacingOccurrences(of: "'", with: "\\'")
+<         let eGid = groupId.replacingOccurrences(of: "'", with: "\\'")
+<         let eLbl = label.replacingOccurrences(of: "'", with: "\\'")
+<         let eTlbl = trackLabel.replacingOccurrences(of: "'", with: "\\'")
+---
+>         let eDid = jsEscaped(deviceId)
+>         let eGid = jsEscaped(groupId)
+>         let eLbl = jsEscaped(label)
+>         let eTlbl = jsEscaped(trackLabel)
+2451,2453c2834,2836
+<         let eDid = deviceId.replacingOccurrences(of: "'", with: "\\'")
+<         let eGid = groupId.replacingOccurrences(of: "'", with: "\\'")
+<         let eLbl = label.replacingOccurrences(of: "'", with: "\\'")
+---
+>         let eDid = jsEscaped(deviceId)
+>         let eGid = jsEscaped(groupId)
+>         let eLbl = jsEscaped(label)
+2512a2896,2902
+>         // Route every replacement through the shared native disguise, so a
+>         // checker reading wrapper sources through toString sees built-in code.
+>         // The disguise lives in the page-side state installed at document start.
+>         lines.append("var _natFn=null;")
+>         lines.append("try{var _ms=\(fslStateAccessorJS);_natFn=(_ms&&_ms._asNative)?_ms._asNative:null;}catch(e){}")
+>         lines.append("if(!_natFn)_natFn=function(f){return f;};")
+> 
+2523c2913
+<             Object.defineProperty(navigator,'hardwareConcurrency',{get:function(){return \(hwc);},configurable:true,enumerable:true});
+---
+>             Object.defineProperty(navigator,'hardwareConcurrency',{get:_natFn(function(){return \(hwc);},'get hardwareConcurrency'),configurable:true,enumerable:true});
+2533,2538c2923,2928
+<                 Object.defineProperty(screen,'width',{get:function(){return \(baseline.screenWidth > 0 ? baseline.screenWidth : sw);},configurable:true,enumerable:true});
+<                 Object.defineProperty(screen,'height',{get:function(){return \(baseline.screenHeight > 0 ? baseline.screenHeight : sh);},configurable:true,enumerable:true});
+<                 Object.defineProperty(screen,'availWidth',{get:function(){return \(baseline.screenWidth > 0 ? baseline.screenWidth : sw);},configurable:true,enumerable:true});
+<                 Object.defineProperty(screen,'availHeight',{get:function(){return \(baseline.screenHeight > 0 ? baseline.screenHeight : sh);},configurable:true,enumerable:true});
+<                 Object.defineProperty(window,'screenY',{get:function(){return \(baseline.screenFrameTop);},configurable:true,enumerable:true});
+<                 Object.defineProperty(window,'screenTop',{get:function(){return \(baseline.screenFrameTop);},configurable:true,enumerable:true});
+---
+>                 Object.defineProperty(screen,'width',{get:_natFn(function(){return \(baseline.screenWidth > 0 ? baseline.screenWidth : sw);},'get width'),configurable:true,enumerable:true});
+>                 Object.defineProperty(screen,'height',{get:_natFn(function(){return \(baseline.screenHeight > 0 ? baseline.screenHeight : sh);},'get height'),configurable:true,enumerable:true});
+>                 Object.defineProperty(screen,'availWidth',{get:_natFn(function(){return \(baseline.screenWidth > 0 ? baseline.screenWidth : sw);},'get availWidth'),configurable:true,enumerable:true});
+>                 Object.defineProperty(screen,'availHeight',{get:_natFn(function(){return \(baseline.screenHeight > 0 ? baseline.screenHeight : sh);},'get availHeight'),configurable:true,enumerable:true});
+>                 Object.defineProperty(window,'screenY',{get:_natFn(function(){return \(baseline.screenFrameTop);},'get screenY'),configurable:true,enumerable:true});
+>                 Object.defineProperty(window,'screenTop',{get:_natFn(function(){return \(baseline.screenFrameTop);},'get screenTop'),configurable:true,enumerable:true});
+2542,2545c2932,2935
+<                 Object.defineProperty(screen,'width',{get:function(){return \(sw);},configurable:true,enumerable:true});
+<                 Object.defineProperty(screen,'height',{get:function(){return \(sh);},configurable:true,enumerable:true});
+<                 Object.defineProperty(screen,'availWidth',{get:function(){return \(sw);},configurable:true,enumerable:true});
+<                 Object.defineProperty(screen,'availHeight',{get:function(){return \(sh);},configurable:true,enumerable:true});
+---
+>                 Object.defineProperty(screen,'width',{get:_natFn(function(){return \(sw);},'get width'),configurable:true,enumerable:true});
+>                 Object.defineProperty(screen,'height',{get:_natFn(function(){return \(sh);},'get height'),configurable:true,enumerable:true});
+>                 Object.defineProperty(screen,'availWidth',{get:_natFn(function(){return \(sw);},'get availWidth'),configurable:true,enumerable:true});
+>                 Object.defineProperty(screen,'availHeight',{get:_natFn(function(){return \(sh);},'get availHeight'),configurable:true,enumerable:true});
+2554,2555c2944,2945
+<             Object.defineProperty(window,'screenY',{get:function(){return \(baseline.screenFrameTop);},configurable:true,enumerable:true});
+<             Object.defineProperty(window,'screenTop',{get:function(){return \(baseline.screenFrameTop);},configurable:true,enumerable:true});
+---
+>             Object.defineProperty(window,'screenY',{get:_natFn(function(){return \(baseline.screenFrameTop);},'get screenY'),configurable:true,enumerable:true});
+>             Object.defineProperty(window,'screenTop',{get:_natFn(function(){return \(baseline.screenFrameTop);},'get screenTop'),configurable:true,enumerable:true});
+2568c2958
+<             _OrigProto.startRendering=function(){
+---
+>             _OrigProto.startRendering=_natFn(function startRendering(){
+2582c2972
+<             };
+---
+>             },'startRendering');
+2598c2988
+<             HTMLCanvasElement.prototype.toDataURL=function(){
+---
+>             HTMLCanvasElement.prototype.toDataURL=_natFn(function toDataURL(){
+2608c2998
+<             };
+---
+>             },'toDataURL');
+2610c3000
+<             HTMLCanvasElement.prototype.toBlob=function(cb){
+---
+>             HTMLCanvasElement.prototype.toBlob=_natFn(function toBlob(cb){
+2623c3013
+<             };
+---
+>             },'toBlob');
+2630c3020
+<             let escapedWGLHash = webglHash.replacingOccurrences(of: "'", with: "\\'")
+---
+>             let escapedWGLHash = jsEscaped(webglHash)
+2636c3026
+<             WebGLRenderingContext.prototype.getParameter=function(p){
+---
+>             WebGLRenderingContext.prototype.getParameter=_natFn(function getParameter(p){
+2643c3033
+<             };
+---
+>             },'getParameter');
+2646c3036
+<             WebGLRenderingContext.prototype.getExtension=function(name){
+---
+>             WebGLRenderingContext.prototype.getExtension=_natFn(function getExtension(name){
+2649c3039
+<             };
+---
+>             },'getExtension');
+2652c3042
+<                 WebGL2RenderingContext.prototype.getParameter=function(p){
+---
+>                 WebGL2RenderingContext.prototype.getParameter=_natFn(function getParameter(p){
+2659c3049
+<                 };
+---
+>                 },'getParameter');
+2661c3051
+<                 WebGL2RenderingContext.prototype.getExtension=function(name){
+---
+>                 WebGL2RenderingContext.prototype.getExtension=_natFn(function getExtension(name){
+2664c3054
+<                 };
+---
+>                 },'getExtension');
+2690c3080,3082
+<         MediaDevices.prototype.getUserMedia=function(constraints){
+---
+>         // Masked through the shared disguise, so the logging wrapper's source
+>         // never reads as visible script.
+>         MediaDevices.prototype.getUserMedia=(s._asNative||function(f){return f;})(function getUserMedia(constraints){
+2715c3107,3110
+<         };
+---
+>         },'getUserMedia');
+>         // The logger wraps on top of the patch's own hook, so the health
+>         // reader's reference has to follow the final value.
+>         if(s)s._gumw=MediaDevices.prototype.getUserMedia;

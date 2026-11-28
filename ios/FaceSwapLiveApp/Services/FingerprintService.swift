@@ -118,30 +118,34 @@ final class FingerprintService {
 
     // MARK: - Navigation Delegate Helper
 
-    /// Reports the moment the blank page has settled — loaded or failed —
-    /// into a stream the capture is waiting on. The stream keeps the one
-    /// event, so a page that settles before anyone listens is not missed.
-    private final class NavigationDelegate: NSObject, WKNavigationDelegate {
-        private let onSettled: AsyncStream<Void>.Continuation
+    private class NavigationDelegate: NSObject, WKNavigationDelegate {
+        private var continuation: CheckedContinuation<Void, Never>?
+        private var didFinishBeforeContinuation = false
 
-        init(onSettled: AsyncStream<Void>.Continuation) {
-            self.onSettled = onSettled
-            super.init()
+        func setContinuation(_ continuation: CheckedContinuation<Void, Never>) {
+            if didFinishBeforeContinuation {
+                continuation.resume()
+            } else {
+                self.continuation = continuation
+            }
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            onSettled.yield()
-            onSettled.finish()
+            if let continuation {
+                continuation.resume()
+                self.continuation = nil
+            } else {
+                didFinishBeforeContinuation = true
+            }
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            onSettled.yield()
-            onSettled.finish()
-        }
-
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            onSettled.yield()
-            onSettled.finish()
+            if let continuation {
+                continuation.resume()
+                self.continuation = nil
+            } else {
+                didFinishBeforeContinuation = true
+            }
         }
     }
 
@@ -156,29 +160,21 @@ final class FingerprintService {
 
         let wv = WKWebView(frame: CGRect(x: 0, y: 0, width: 320, height: 240), configuration: configuration)
         webView = wv
-        defer {
-            webView = nil
-            navDelegate = nil
-        }
 
-        let (settled, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingOldest(1))
-        let delegate = NavigationDelegate(onSettled: continuation)
+        let delegate = NavigationDelegate()
         navDelegate = delegate
         wv.navigationDelegate = delegate
 
         wv.loadHTMLString("<html><body></body></html>", baseURL: nil)
 
-        // A blank page settles in milliseconds; ten seconds without a word
-        // means the web process is not coming back, and a missing baseline
-        // beats a scan that never ends.
-        let didSettle = await withTimeout(.seconds(10)) {
-            for await _ in settled { return true }
-            return false
-        } ?? false
-        guard didSettle else { return nil }
+        await withCheckedContinuation { continuation in
+            delegate.setContinuation(continuation)
+        }
 
         guard let jsonString = try? await wv.evaluateJavaScript(Self.fingerprintScript) as? String,
               let data = jsonString.data(using: .utf8) else {
+            webView = nil
+            navDelegate = nil
             return nil
         }
 
@@ -194,6 +190,8 @@ final class FingerprintService {
         }
 
         guard let raw = try? JSONDecoder().decode(RawFingerprint.self, from: data) else {
+            webView = nil
+            navDelegate = nil
             return nil
         }
 
@@ -210,6 +208,8 @@ final class FingerprintService {
         )
 
         baseline = spec
+        webView = nil
+        navDelegate = nil
         return spec
     }
 

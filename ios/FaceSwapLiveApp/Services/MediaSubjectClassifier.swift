@@ -8,7 +8,7 @@ import Vision
 /// front camera, everything else means back camera. Faces are checked first on
 /// purpose — a person holding their ID up to the lens is still a front-camera
 /// capture.
-nonisolated final class MediaSubjectClassifier: Sendable {
+nonisolated final class MediaSubjectClassifier: @unchecked Sendable {
     /// Frames sampled across the clip. Enough to survive a blink, a pan or a
     /// dark opening frame without paying for a full decode.
     private let sampleCount: Int = 6
@@ -17,9 +17,6 @@ nonisolated final class MediaSubjectClassifier: Sendable {
     /// noise (a photo on a wall behind a document, for example).
     private let minimumFaceArea: CGFloat = 0.012
 
-    /// Runs off the caller's actor: decoding and the Vision requests are real
-    /// work that has no place on the main thread.
-    @concurrent
     func classify(url: URL) async -> MediaSubjectDecision {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let frames = await sampleFrames(from: asset)

@@ -14,13 +14,12 @@ nonisolated final class FaceFinder: Sendable {
 
     /// Largest face with usable confidence, or `nil` when none is found.
     func findFace(in image: UIImage) async -> FaceBox? {
-        await Self.detect(in: image)
+        await Task.detached(priority: .userInitiated) {
+            Self.detect(in: image)
+        }.value
     }
 
-    /// Structured rather than detached, so cancelling the caller cancels the
-    /// detection and the work leaves the caller's actor on its own.
-    @concurrent
-    private static func detect(in image: UIImage) async -> FaceBox? {
+    private static func detect(in image: UIImage) -> FaceBox? {
         guard let cgImage = Self.workingCopy(of: image) else { return nil }
         let request = VNDetectFaceRectanglesRequest()
         let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up)
@@ -44,12 +43,6 @@ nonisolated final class FaceFinder: Sendable {
         ).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
         guard !rect.isNull, rect.width > 0, rect.height > 0 else { return nil }
         return FaceBox(rect: rect)
-    }
-
-    /// The upright copy detection runs on. Shared with the 76-point pass so
-    /// both see the same picture the page draws.
-    static func uprightCopy(of image: UIImage) -> CGImage? {
-        workingCopy(of: image)
     }
 
     /// Redraws the still upright at a small size so orientation metadata can

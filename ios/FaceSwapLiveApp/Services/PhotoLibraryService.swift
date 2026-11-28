@@ -3,7 +3,7 @@ import UIKit
 
 /// Writes prepared media into the user's photo library so the real iOS picker can
 /// hand it to a web page. Used by Native Picker Mode, where nothing is injected.
-nonisolated final class PhotoLibraryService: Sendable {
+nonisolated final class PhotoLibraryService: @unchecked Sendable {
     nonisolated enum SaveError: LocalizedError {
         case permissionDenied
         case permissionRestricted

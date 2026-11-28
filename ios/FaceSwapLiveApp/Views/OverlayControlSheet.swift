@@ -2,17 +2,14 @@ import SwiftUI
 
 struct OverlayControlSheet: View {
     @Bindable var viewModel: BrowserViewModel
+    var onOpenMyVideos: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(KeptStillStore.noticeSeenKey) private var seenKeptNotice = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    if !seenKeptNotice {
-                        keptStillNotice
-                    }
                     EnableMediaCard(viewModel: viewModel)
 
                     openMyMediaSection
@@ -54,31 +51,6 @@ struct OverlayControlSheet: View {
         .task { Haptics.prepare() }
     }
 
-    private var keptStillNotice: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "photo.on.rectangle")
-                .foregroundStyle(MediaTheme.accent)
-            Text(KeptStillStore.notice)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                seenKeptNotice = true
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .accessibilityLabel("Dismiss")
-        }
-        .padding(.leading, 14)
-        .padding(.vertical, 4)
-        .background(MediaTheme.card, in: .rect(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(MediaTheme.stroke, lineWidth: 1))
-    }
-
     private var openMyMediaSection: some View {
         MediaSection(
             title: "Library",
@@ -86,10 +58,10 @@ struct OverlayControlSheet: View {
             footnote: "Opens the My Media tab. Front and back sources live there."
         ) {
             Button {
-                // The tab switch waits for the sheet to actually close, the
-                // same chained hand-over the audit and Frame Check paths use.
-                viewModel.opensMyMediaAfterDismiss = true
                 dismiss()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    onOpenMyVideos?()
+                }
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "photo.on.rectangle.angled")

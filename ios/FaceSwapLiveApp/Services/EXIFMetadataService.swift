@@ -4,7 +4,7 @@ import ImageIO
 import CoreLocation
 import CoreGraphics
 
-nonisolated final class EXIFMetadataService: Sendable {
+nonisolated final class EXIFMetadataService: @unchecked Sendable {
 
     /// Camera-app still template, taken from the deep-probe readings.
     ///

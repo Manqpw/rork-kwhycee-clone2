@@ -1,0 +1,1599 @@
+{
+  "group": "kwhycee",
+  "canonical": "rork-kwhycee-clone2",
+  "generatedAt": "2026-11-28T09:55:04.243Z",
+  "sources": [
+    {
+      "label": "backup:z1cb39131oxt1ax1qn147",
+      "kind": "backup",
+      "files": 220,
+      "todo": 0
+    },
+    {
+      "label": "repo:rork-kwhycee",
+      "kind": "repo",
+      "files": 98,
+      "todo": 0
+    },
+    {
+      "label": "repo:rork-experimental-kaiwhy",
+      "kind": "repo",
+      "files": 98,
+      "todo": 0
+    }
+  ],
+  "totalFiles": 313,
+  "linesChosen": 86769,
+  "sourceFileCounts": {
+    "backup:z1cb39131oxt1ax1qn147": 220,
+    "repo:rork-kwhycee": 93,
+    "repo:rork-experimental-kaiwhy": 0
+  },
+  "decisions": [
+    {
+      "path": ".gitignore",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/.gitignore",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "PLAN.md",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "docs/ui-audit-v1.1.md",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3.xcodeproj/project.pbxproj",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/AccentColor.colorset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/photorealistic_head_and.imageset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/AppIcon.appiconset/icon.png",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/photorealistic_head_and.imageset/photorealistic_head_and.png",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_head_shoulders_2.imageset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_dark_glasses.imageset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_head_shoulders.imageset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_dark_glasses.imageset/portrait_dark_glasses.png",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_head_shoulders.imageset/portrait_head_shoulders.png",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_head_shoulders_2.imageset/portrait_head_shoulders_2.png",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_neutral_headshot.imageset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Config.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ContentView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_teeth_smile.imageset/Contents.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_teeth_smile.imageset/portrait_teeth_smile.png",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Assets.xcassets/portrait_neutral_headshot.imageset/portrait_neutral_headshot.png",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/CapturedImage.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/Bookmark.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/DeviceProfile.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/DiagnosticsModels.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/DeviceAuditProfile.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/FaceSwapLiveAppV3App.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/DownloadItem.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceChannel.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceMap.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceExpressionPump.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FacePose.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FacePrep.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceRig.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceSourceEvent.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceTrackingMode.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceTrackingCapability.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceTrackingCapsule.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FaceTrackingState.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/InjectSession.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FingerprintModels.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/LiveLinkFacePacket.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/LiveLinkDiagnostics.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FrameRigMath.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/FrameVariant.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/LocalAddress.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/LiveZoom.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/MediaRequestPrompt.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/MediaBehaviorSettings.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/MediaSubject.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/MediaDescriptor.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/PhotoFingerprint.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/VideoTransferable.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/PacketRejection.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/ARKitFaceRelay.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/StillRetarget.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Models/SavedVideo.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/ARKitFaceSource.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/CaptureService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/DeviceProfileManager.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/DownloadService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/ConstraintLogService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/DiagnosticsService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/DownloadSourceRegistry.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/EngineIdentityProbe.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/ExportBundleService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/FaceFlags.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/FaceMapper.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/EXIFMetadataService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/FaceMotionSmoother.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/FingerprintService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/HeadPosePresence.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/IdlePoseGenerator.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/HeartbeatSignal.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/IdlePolicy.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/ImageProcessor.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/InjectionTimeline.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/KeptStillStore.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/LiveLinkDiagnosticsEvaluator.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/LivingStillDriver.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/LiveLinkListener.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MediaBehaviorStore.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/LocalNetworkAddresses.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MediaSubjectClassifier.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/LocalResourceHandler.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MediaBehaviorScripts.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MediaConverterService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MediaVariantService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MediaTestService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MotionSensorService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PacketHealthTracker.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/MotionMatchService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/NeutralCalibrator.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PhotoMemoryStore.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PhotoBaselineCorrelation.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PictureGuard.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PipelineLogStore.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PipelineSelfTestService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PhotoLibraryService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PoseMixer.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/ProtectedDirectory.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/SenderLock.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PoseSmoother.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/SenderClock.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/PoseResampler.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/SiteHistoryService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/SetupService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/StillDelivery.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/StillFrameServer.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/StillFaceCache.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/StillRenderer.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Utilities/FaceClock.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/StillWarp.metal",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Utilities/AsyncTimeout.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/VideoLibraryService.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/StyleSheetProvider.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Services/TrackerRate.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Utilities/Haptics.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+FaceTracking.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Utilities/LivingStills.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Utilities/OneEuroFilter.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+FaceTeaching.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+InjectSession.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+LivingStillControls.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Navigation.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Motion.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Photos.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Pipeline.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Prompts.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Queue.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Variants.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Sources.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Wipe.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel+Stealth.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/BrowserViewModel.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/PreviewViewModel.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/BrowserWebContainer.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/ConstraintLogView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/BrowserContentView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/ViewModels/FaceTrackingController.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/BookmarksSheet.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/DeviceAuditProfileView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/DebugOverlayView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/DownloadsSheetView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/DiagnosticsView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/DeviceMatchedMediaSections.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/DownloadToastView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FaceGlass.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FacePrepCard.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FaceTrackingEngineerCard.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FacePointsEditorView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FaceTrackingMoodTint.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FaceTrackingCapsuleView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FaceTrackingSheetView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FeedDropBanner.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/GalleryView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LinkQRCodeView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/FingerprintConsistencyView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/ImageSelectionSheet.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LiveFaceMeterCard.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LiveLinkStillCard.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LiveLinkTabView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LivePreviewView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LivePeekView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LiveLinkConnectionView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LivingStillPreview.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/MediaControlTheme.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/LoopingVideoPlayer.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/MediaPreviewView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/MediaRequestPromptCard.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/MediaControlPill.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/MyMediaView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/ObservedHUDView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/MotionPreviewView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/OperatorCornerHUDView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/PillCameraModule.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/OverlayControlSheet.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/PillLiveZoom.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/PreparedFramesViews.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/PipelineIndicatorView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/ProfileCreationView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/SequenceRecapView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/ProfileSelectionView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/SiteHistoryView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/SettingsView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/FaceSwapLiveAppV3Tests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/FaceRigTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/DeviceProfileManagerTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3/Views/SourceDeckView.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/FaceTrackingFollowUpTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/FaceTrackingGateTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/GyroMotionTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/LiveLinkFacePacketTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/LiveLinkChainTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/LiveLinkDiagnosticsTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/LivingSkinTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/LocalNetworkRefusalTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/PoseMathTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/PictureGuardTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/SlotAccessorTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/MediaBehaviorScriptsTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/StillRetargetTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/TestShortcutTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3UITests/FaceSwapLiveAppV3UITests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/Stage4ControlsTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3UITests/FaceSwapLiveAppV3UITestsLaunchTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppV3Tests/VersionTruthTests.swift",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "rork.json",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "rank(recency>comprehensiveness>refinement)"
+    },
+    {
+      "path": "ios/app/+native-intent.tsx",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/scripts/split_browser_viewmodel.py",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "tmp/inj/__pycache__/extract.cpython-313.pyc",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "tmp/inj/extract.py",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "tmp/inj/gen/constraint.js",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "tmp/inj/harness.js",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "tmp/inj/ssp.diff",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "tmp/inj/gen/patch.js",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "tmp/inj/gen/patch_hard.js",
+      "source": "backup:z1cb39131oxt1ax1qn147",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Assets.xcassets/AccentColor.colorset/Contents.json",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Assets.xcassets/AppIcon.appiconset/Contents.json",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Assets.xcassets/AppIcon.appiconset/icon.png",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Assets.xcassets/Contents.json",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Config.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/ContentView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/FaceSwapLiveAppApp.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/Bookmark.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/CapturedImage.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/DeviceAuditProfile.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/DeviceProfile.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/DiagnosticsModels.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/DownloadItem.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/FingerprintModels.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/FrameGeometry.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/FrameRigMath.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/FrameShape.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/FrameTarget.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/FrameVerdict.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/InjectSession.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/MediaBehaviorSettings.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/MediaDescriptor.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/MediaRequestPrompt.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/MediaSubject.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/SavedVideo.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/StillCrop.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Models/VideoTransferable.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/CaptureService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/ConstraintLogService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/DeviceProfileManager.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/DiagnosticsService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/DownloadService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/DownloadSourceRegistry.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/EXIFMetadataService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/ExportBundleService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/FaceFinder.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/FingerprintService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/FrameExpandService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/ImageProcessor.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/LocalResourceHandler.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/MediaBehaviorScripts.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/MediaBehaviorStore.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/MediaConverterService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/MediaSubjectClassifier.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/MediaTestService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/PhotoLibraryService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/SetupService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/SiteHistoryService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/StyleSheetProvider.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Services/VideoLibraryService.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Utilities/Haptics.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/ViewModels/BrowserViewModel+FrameCheck.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/ViewModels/BrowserViewModel+InjectSession.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/ViewModels/BrowserViewModel.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/ViewModels/PreviewViewModel.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/BookmarksSheet.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/BrowserContentView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/BrowserWebContainer.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/ConstraintLogView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/DebugOverlayView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/DeviceAuditProfileView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/DeviceMatchedMediaSections.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/DiagnosticsView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/DownloadsSheetView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/DownloadToastView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/ExactFramePreview.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/FingerprintConsistencyView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/FrameCheckEditorView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/FrameCheckPanel.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/FrameExpandReviewView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/FrameVerdictStrip.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/GalleryView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/ImageSelectionSheet.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/LivePreviewView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/LoopingVideoPlayer.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/MediaControlPill.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/MediaControlTheme.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/MediaPreviewView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/MediaRequestPromptCard.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/MotionPreviewView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/MyMediaView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/ObservedHUDView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/OverlayControlSheet.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/ProfileCreationView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/ProfileSelectionView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/SequenceRecapView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/SiteHistoryView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp/Views/SourceDeckView.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp.xcodeproj/project.pbxproj",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveApp.xcodeproj/project.xcworkspace/contents.xcworkspacedata",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppTests/FaceSwapLiveAppTests.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppUITests/FaceSwapLiveAppUITests.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    },
+    {
+      "path": "ios/FaceSwapLiveAppUITests/FaceSwapLiveAppUITestsLaunchTests.swift",
+      "source": "repo:rork-kwhycee",
+      "reason": "identical-after-normalization"
+    }
+  ]
+}

@@ -12,34 +12,21 @@ nonisolated struct ImageAnalysisResult: Sendable {
     let landmarkPoints: [CGPoint]
 }
 
-nonisolated struct ImageProcessingResult: Sendable {
+nonisolated struct ImageProcessingResult: @unchecked Sendable {
     let overlay: UIImage
     let aspectRatio: CGFloat
 }
 
-nonisolated struct CaptureContext: Sendable {
+nonisolated struct CaptureContext: @unchecked Sendable {
     let overlayImage: UIImage
     let overlayRect: CGRect
     let viewSize: CGSize
     let bufferSize: CGSize
+    let isFrontPosition: Bool
     let sourceAspectRatio: CGFloat
 }
 
-nonisolated extension CGImagePropertyOrientation {
-    /// Whether applying this orientation turns a landscape buffer portrait.
-    var swapsAxes: Bool {
-        switch self {
-        case .left, .right, .leftMirrored, .rightMirrored: true
-        default: false
-        }
-    }
-}
-
-/// Vision and Core Image work for the Preview tab.
-///
-/// Holds no mutable state: the one `CIContext` is thread-safe, so the same
-/// processor serves the capture queue and the source-photo worker alike.
-nonisolated final class ImageProcessor: Sendable {
+nonisolated final class ImageProcessor: @unchecked Sendable {
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
     func processSourceImage(_ image: UIImage) -> ImageProcessingResult? {
@@ -98,13 +85,11 @@ nonisolated final class ImageProcessor: Sendable {
         )
     }
 
-    /// Finds the largest face in a camera frame.
-    ///
-    /// `orientation` is the same one the frame is displayed with, so the
-    /// result is reported in the upright picture's coordinates.
-    func detectFeatures(in pixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation) -> ImageAnalysisResult? {
+    func detectFeatures(in pixelBuffer: CVPixelBuffer, isFrontPosition: Bool) -> ImageAnalysisResult? {
         let rawWidth = CVPixelBufferGetWidth(pixelBuffer)
         let rawHeight = CVPixelBufferGetHeight(pixelBuffer)
+
+        let orientation: CGImagePropertyOrientation = isFrontPosition ? .leftMirrored : .right
 
         let request = VNDetectFaceLandmarksRequest()
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: orientation)
@@ -114,8 +99,8 @@ nonisolated final class ImageProcessor: Sendable {
             .max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height }),
             face.confidence >= 0.45 else { return nil }
 
-        let effectiveWidth = orientation.swapsAxes ? rawHeight : rawWidth
-        let effectiveHeight = orientation.swapsAxes ? rawWidth : rawHeight
+        let effectiveWidth = rawHeight
+        let effectiveHeight = rawWidth
 
         var landmarkPoints: [CGPoint] = []
         if let landmarks = face.landmarks {
@@ -149,13 +134,10 @@ nonisolated final class ImageProcessor: Sendable {
         )
     }
 
-    /// Bakes the overlay into one frame exactly where the screen showed it.
-    func compositeCapture(
-        pixelBuffer: CVPixelBuffer,
-        orientation: CGImagePropertyOrientation,
-        context: CaptureContext
-    ) -> UIImage? {
-        let orientedCI = CIImage(cvPixelBuffer: pixelBuffer).oriented(orientation)
+    func compositeCapture(pixelBuffer: CVPixelBuffer, context: CaptureContext) -> UIImage? {
+        let orientation: CGImagePropertyOrientation = context.isFrontPosition ? .leftMirrored : .right
+        let rawCI = CIImage(cvPixelBuffer: pixelBuffer)
+        let orientedCI = rawCI.oriented(orientation)
         let ciImage = orientedCI.transformed(by: CGAffineTransform(
             translationX: -orientedCI.extent.origin.x,
             y: -orientedCI.extent.origin.y

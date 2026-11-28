@@ -147,7 +147,7 @@ struct BrowserWebContainer: UIViewRepresentable {
             requestMediaCapturePermissionFor origin: WKSecurityOrigin,
             initiatedByFrame frame: WKFrameInfo,
             type: WKMediaCaptureType,
-            decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+            decisionHandler: @escaping (WKPermissionDecision) -> Void
         ) {
             decisionHandler(.grant)
         }
@@ -155,7 +155,7 @@ struct BrowserWebContainer: UIViewRepresentable {
         func webView(
             _ webView: WKWebView,
             decidePolicyFor navigationAction: WKNavigationAction,
-            decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+            decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
             if navigationAction.shouldPerformDownload {
                 decisionHandler(.download)
@@ -167,7 +167,7 @@ struct BrowserWebContainer: UIViewRepresentable {
         func webView(
             _ webView: WKWebView,
             decidePolicyFor navigationResponse: WKNavigationResponse,
-            decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void
+            decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
         ) {
             // Anything the web view cannot render (a ZIP, a document) becomes a
             // real download instead of a silently dead tap.
@@ -200,7 +200,7 @@ struct BrowserWebContainer: UIViewRepresentable {
             _ download: WKDownload,
             decideDestinationUsing response: URLResponse,
             suggestedFilename: String,
-            completionHandler: @escaping @MainActor (URL?) -> Void
+            completionHandler: @escaping (URL?) -> Void
         ) {
             let source = downloadSources.source(ObjectIdentifier(download))
             guard let vm = viewModel else {
@@ -238,10 +238,6 @@ struct BrowserWebContainer: UIViewRepresentable {
                 vm?.isLiveStreamActive = false
                 vm?.motionEasedLevel = 0
                 vm?.resetInjectSessionForNewDocument()
-                // The page is going away: its status answers and health belonged
-                // to it, so the indicator drops back until the next page
-                // proves itself.
-                vm?.notePipelinePageChange()
             }
         }
 

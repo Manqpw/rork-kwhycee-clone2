@@ -9,12 +9,9 @@ enum AppTab: Hashable {
 }
 
 struct ContentView: View {
-    @Environment(\.scenePhase) private var scenePhase
     @State private var profileManager = DeviceProfileManager()
     @State private var videoLibrary = VideoLibraryService()
     @State private var browserViewModel = BrowserViewModel()
-    @State private var faceTracking = FaceTrackingController()
-    @State private var livingStill = LivingStillDriver()
     @State private var hasSelectedProfile: Bool = false
     @State private var selectedTab: AppTab = .browser
 
@@ -61,7 +58,7 @@ struct ContentView: View {
                 )
             }
             Tab("Diagnostics", systemImage: "waveform.badge.magnifyingglass", value: AppTab.diagnostics) {
-                DiagnosticsView(viewModel: browserViewModel)
+                DiagnosticsView()
             }
             Tab("Profile", systemImage: "iphone.gen3", value: AppTab.profile) {
                 ProfileSelectionView(profileManager: profileManager) {
@@ -71,25 +68,6 @@ struct ContentView: View {
         }
         .environment(profileManager)
         .environment(videoLibrary)
-        .environment(faceTracking)
-        // Face tracking only runs while a still is on an active feed, the app
-        // is on screen and the Preview tab is not holding the camera.
-        .onChange(of: browserViewModel.stillOnActiveFeed, initial: true) { _, isStill in
-            faceTracking.stillOnActiveFeed = isStill
-        }
-        .onAppear {
-            livingStill.start(viewModel: browserViewModel, tracking: faceTracking)
-        }
-        .onChange(of: browserViewModel.behavior.settings.faceTrackingHaptics, initial: true) { _, on in
-            faceTracking.isHapticsEnabled = on
-        }
-        .onChange(of: selectedTab, initial: true) { _, tab in
-            faceTracking.setPreviewTabSelected(tab == .preview)
-        }
-        .accessibilityIdentifier(profileManager.hasActiveProfile && hasSelectedProfile ? "main-app" : "device-profiles")
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            faceTracking.isForeground = phase == .active
-        }
         // One presentation point for Frame Check, whichever tab asked for it.
         .fullScreenCover(item: $browserViewModel.frameCheckRequest) { request in
             FrameCheckEditorView(viewModel: browserViewModel, request: request)

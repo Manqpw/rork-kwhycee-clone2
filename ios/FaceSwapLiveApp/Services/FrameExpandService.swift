@@ -48,31 +48,23 @@ nonisolated final class FrameExpandService: Sendable {
     /// Longest side sent up. Gemini answers at about this scale anyway.
     private static let composeLongSide: CGFloat = 1280
 
-    private let toolkitURL: String
-    private let secretKey: String
-
-    /// The build's toolkit settings live on the main actor; they are read
-    /// once here and kept as plain values the background work can use.
-    @MainActor
-    init() {
-        toolkitURL = Config.EXPO_PUBLIC_TOOLKIT_URL
-        secretKey = Config.EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY
-    }
-
     private var isConfigured: Bool {
-        !toolkitURL.isEmpty && !secretKey.isEmpty
+        !Config.EXPO_PUBLIC_TOOLKIT_URL.isEmpty && !Config.EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY.isEmpty
     }
 
     /// The expanded still at exactly `target.width × target.height` pixels.
     func expand(_ image: UIImage, to target: FrameTarget) async throws -> UIImage {
         guard isConfigured else { throw FrameExpandError.notConfigured }
 
-        // Composing and finishing are heavy image work; both run on the
-        // concurrent pool inside the caller's own task, so cancelling the
-        // expand cancels them too.
-        let payload = try await Self.prepareUpload(image, target: target)
+        let payload = try await Task.detached(priority: .userInitiated) {
+            try Self.prepareUpload(image, target: target)
+        }.value
+
         let data = try await send(payload.jpeg, prompt: payload.prompt)
-        return try await Self.finish(data, target: target)
+
+        return try await Task.detached(priority: .userInitiated) {
+            try Self.finish(data, target: target)
+        }.value
     }
 
     // MARK: - Prepare
@@ -82,8 +74,7 @@ nonisolated final class FrameExpandService: Sendable {
         let prompt: String
     }
 
-    @concurrent
-    private static func prepareUpload(_ image: UIImage, target: FrameTarget) async throws -> Upload {
+    private static func prepareUpload(_ image: UIImage, target: FrameTarget) throws -> Upload {
         let composed = compose(image, aspect: target.aspect)
         guard let composed else { throw FrameExpandError.imageUnreadable }
 
@@ -219,7 +210,8 @@ nonisolated final class FrameExpandService: Sendable {
     }
 
     private func send(_ jpeg: Data, prompt: String) async throws -> Data {
-        guard let url = URL(string: "\(toolkitURL)/v2/vercel/v1/chat/completions") else {
+        let base = Config.EXPO_PUBLIC_TOOLKIT_URL
+        guard let url = URL(string: "\(base)/v2/vercel/v1/chat/completions") else {
             throw FrameExpandError.notConfigured
         }
         let body: [String: Any] = [
@@ -239,7 +231,7 @@ nonisolated final class FrameExpandService: Sendable {
         request.httpMethod = "POST"
         request.timeoutInterval = 120
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(secretKey)", forHTTPHeaderField: "Authorization")
+        request.setValue("Bearer \(Config.EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY)", forHTTPHeaderField: "Authorization")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let data: Data
@@ -285,8 +277,7 @@ nonisolated final class FrameExpandService: Sendable {
 
     /// The answer must be the target's shape. A small drift is corrected by a
     /// centred cover-fit; anything larger is refused rather than used silently.
-    @concurrent
-    private static func finish(_ data: Data, target: FrameTarget) async throws -> UIImage {
+    private static func finish(_ data: Data, target: FrameTarget) throws -> UIImage {
         guard let result = UIImage(data: data), result.size.width > 0, result.size.height > 0 else {
             throw FrameExpandError.noImage
         }

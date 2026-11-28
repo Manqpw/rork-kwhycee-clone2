@@ -187,7 +187,6 @@ final class MediaTestService {
 
         guard didLoad else {
             self.webView = nil
-            self.coordinator = nil
             return nil
         }
 
@@ -201,27 +200,36 @@ final class MediaTestService {
 
         let snapshot = await executeCapture(in: wv)
         self.webView = nil
-        self.coordinator = nil
         return snapshot
     }
 
-    /// Loads the page and waits for navigation to settle, giving up after
-    /// twenty seconds. A failed load still counts as settled — the capture
-    /// script decides what it can read — only a hang is a miss.
     private func loadPage(in webView: WKWebView, url: URL) async -> Bool {
-        let (settled, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingOldest(1))
-        let coord = MediaTestCoordinator(onSettled: continuation)
-        coordinator = coord
-        webView.navigationDelegate = coord
-        webView.load(URLRequest(url: url))
+        return await withCheckedContinuation { continuation in
+            var didResume = false
+            let lock = NSLock()
 
-        // The coordinator stays attached for the page's whole life, so the
-        // redirects and permission asks that follow the first load still
-        // land on it; it is released together with the web view.
-        return await withTimeout(.seconds(20)) {
-            for await _ in settled { return true }
-            return false
-        } ?? false
+            func safeResume(_ value: Bool) {
+                lock.lock()
+                guard !didResume else { lock.unlock(); return }
+                didResume = true
+                lock.unlock()
+                continuation.resume(returning: value)
+            }
+
+            let coord = MediaTestCoordinator(
+                onPageLoaded: { safeResume(true) },
+                onPageFailed: { safeResume(true) }
+            )
+            self.coordinator = coord
+            webView.navigationDelegate = coord
+
+            webView.load(URLRequest(url: url))
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20.0) { [weak self] in
+                self?.coordinator = nil
+                safeResume(false)
+            }
+        }
     }
 
     private func executeCapture(in webView: WKWebView) async -> MediaSnapshot? {
@@ -440,46 +448,42 @@ final class MediaTestService {
     }
 }
 
-/// Reports the moment the page's navigation settles — finished or failed —
-/// into a stream the loader is waiting on, and grants the media permissions
-/// the test page needs.
 private final class MediaTestCoordinator: NSObject, WKNavigationDelegate {
-    private let onSettled: AsyncStream<Void>.Continuation
+    let onPageLoaded: @MainActor () -> Void
+    let onPageFailed: @MainActor () -> Void
 
-    init(onSettled: AsyncStream<Void>.Continuation) {
-        self.onSettled = onSettled
+    init(onPageLoaded: @escaping @MainActor () -> Void, onPageFailed: @escaping @MainActor () -> Void) {
+        self.onPageLoaded = onPageLoaded
+        self.onPageFailed = onPageFailed
         super.init()
     }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        onSettled.yield()
-        onSettled.finish()
+    nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task { @MainActor in
+            onPageLoaded()
+        }
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
-        onSettled.yield()
-        onSettled.finish()
+    nonisolated func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+        Task { @MainActor in
+            onPageFailed()
+        }
     }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
-        onSettled.yield()
-        onSettled.finish()
-    }
-
-    func webView(
+    nonisolated func webView(
         _ webView: WKWebView,
         requestMediaCapturePermissionFor origin: WKSecurityOrigin,
         initiatedByFrame frame: WKFrameInfo,
         type: WKMediaCaptureType,
-        decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
     ) {
         decisionHandler(.grant)
     }
 
-    func webView(
+    nonisolated func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction,
-        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
         decisionHandler(.allow)
     }

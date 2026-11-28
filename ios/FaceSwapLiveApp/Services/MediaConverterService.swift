@@ -3,6 +3,38 @@ import UIKit
 import CoreImage
 import ImageIO
 
+nonisolated private final class UnsafeSendableBox<T>: @unchecked Sendable {
+    let value: T
+    nonisolated init(_ value: T) { self.value = value }
+}
+
+/// Guards a continuation so it resumes exactly once, whichever of the finish,
+/// cancel, stall or failure paths reaches it first.
+nonisolated private final class ContinuationBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<TranscodeSummary, Error>?
+
+    init(_ continuation: CheckedContinuation<TranscodeSummary, Error>) {
+        self.continuation = continuation
+    }
+
+    func resume(returning value: TranscodeSummary) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume(returning: value)
+    }
+
+    func resume(throwing error: Error) {
+        lock.lock()
+        let pending = continuation
+        continuation = nil
+        lock.unlock()
+        pending?.resume(throwing: error)
+    }
+}
+
 /// How the picture is reshaped on its way through.
 nonisolated enum TranscodeStrategy: Sendable {
     /// Rotation, scaling and cropping run on the hardware video compositor,
@@ -72,24 +104,73 @@ nonisolated struct TranscodeSummary: Sendable {
     var strategy: TranscodeStrategy
 }
 
-/// Bookkeeping for one encode: counts, the frame-rate gate and progress.
-///
-/// Lives entirely inside the task that drives the encode, so it needs no
-/// locking — there is exactly one reader and one writer of it.
-nonisolated private struct EncodeTally {
-    let totalSeconds: Double
-    var frames = 0
-    var audioSamples = 0
-    private var reportedProgress: Double = 0
-    private var lastAppendedSeconds: Double?
+/// Thread-safe state shared by the two encode pumps and the watchdog.
+nonisolated private final class TranscodeRun: @unchecked Sendable {
+    private let lock = NSLock()
 
-    init(totalSeconds: Double) {
+    let videoReader: AVAssetReader
+    let audioReader: AVAssetReader?
+    let writer: AVAssetWriter
+    let totalSeconds: Double
+
+    private var cancelled = false
+    private var stalled = false
+    private var failure: TranscodeError?
+    private var lastActivity = Date()
+    private var reportedProgress: Double = 0
+    private var frames = 0
+    private var audioSamples = 0
+    private var lastAppendedSeconds: Double?
+    private var videoInputClosed = false
+    private var audioInputClosed = false
+
+    init(videoReader: AVAssetReader, audioReader: AVAssetReader?, writer: AVAssetWriter, totalSeconds: Double) {
+        self.videoReader = videoReader
+        self.audioReader = audioReader
+        self.writer = writer
         self.totalSeconds = totalSeconds
+    }
+
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+    var isStalled: Bool { lock.lock(); defer { lock.unlock() }; return stalled }
+    var isStopping: Bool { lock.lock(); defer { lock.unlock() }; return cancelled || stalled }
+    var storedFailure: TranscodeError? { lock.lock(); defer { lock.unlock() }; return failure }
+    var frameCount: Int { lock.lock(); defer { lock.unlock() }; return frames }
+    var audioSampleCount: Int { lock.lock(); defer { lock.unlock() }; return audioSamples }
+    var secondsSinceActivity: Double {
+        lock.lock(); defer { lock.unlock() }
+        return Date().timeIntervalSince(lastActivity)
+    }
+
+    /// Stops both readers so a pump blocked in `copyNextSampleBuffer` returns.
+    func cancel() {
+        lock.lock()
+        guard !cancelled else { lock.unlock(); return }
+        cancelled = true
+        lock.unlock()
+        videoReader.cancelReading()
+        audioReader?.cancelReading()
+    }
+
+    func markStalled() {
+        lock.lock()
+        guard !stalled, !cancelled else { lock.unlock(); return }
+        stalled = true
+        lock.unlock()
+        videoReader.cancelReading()
+        audioReader?.cancelReading()
+    }
+
+    func fail(_ error: TranscodeError) {
+        lock.lock()
+        if failure == nil { failure = error }
+        lock.unlock()
     }
 
     /// Frame-rate gate for the compatibility path: keeps source timing while
     /// dropping frames the target frame rate has no room for.
-    mutating func acceptsFrame(atSeconds seconds: Double, minimumInterval: Double) -> Bool {
+    func acceptsFrame(atSeconds seconds: Double, minimumInterval: Double) -> Bool {
+        lock.lock(); defer { lock.unlock() }
         guard seconds.isFinite else { return false }
         guard let last = lastAppendedSeconds else {
             lastAppendedSeconds = seconds
@@ -104,28 +185,48 @@ nonisolated private struct EncodeTally {
 
     /// Records an appended frame; returns a progress value only when it has
     /// moved enough to be worth reporting.
-    mutating func didAppendFrame(atSeconds seconds: Double) -> Double? {
+    func didAppendFrame(atSeconds seconds: Double) -> Double? {
+        lock.lock(); defer { lock.unlock() }
         frames += 1
+        lastActivity = Date()
         guard totalSeconds > 0, seconds.isFinite else { return nil }
         let fraction = min(max(seconds / totalSeconds, 0), 1)
         guard fraction - reportedProgress >= 0.01 else { return nil }
         reportedProgress = fraction
         return fraction
     }
+
+    func didAppendAudio() {
+        lock.lock()
+        audioSamples += 1
+        lastActivity = Date()
+        lock.unlock()
+    }
+
+    /// True only for the caller that actually closes the input, so
+    /// `markAsFinished` and the group leave each happen once.
+    func closeVideoInput() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !videoInputClosed else { return false }
+        videoInputClosed = true
+        return true
+    }
+
+    func closeAudioInput() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !audioInputClosed else { return false }
+        audioInputClosed = true
+        return true
+    }
 }
 
-/// Prepares photos and clips to a camera's exact spec.
-///
-/// Holds no state of its own. Every encode builds its reader and writer
-/// inside one background task and drives both to the end there, so nothing
-/// AVFoundation owns is ever shared between threads, and cancelling the task
-/// is all it takes to abandon the encode.
-nonisolated final class MediaConverterService: Sendable {
-    /// An encode whose writer accepts nothing for this long is treated as wedged.
-    private static let stallTimeout: Duration = .seconds(30)
+nonisolated final class MediaConverterService: @unchecked Sendable {
+    private let videoQueue = DispatchQueue(label: "com.app.mediaconvert.video", qos: .userInitiated)
+    private let audioQueue = DispatchQueue(label: "com.app.mediaconvert.audio", qos: .userInitiated)
+    private let controlQueue = DispatchQueue(label: "com.app.mediaconvert.control", qos: .userInitiated)
 
-    /// How long the pump rests when neither writer input can take more.
-    private static let idleInterval: Duration = .milliseconds(4)
+    /// An encode that appends nothing for this long is treated as wedged.
+    private let stallTimeout: TimeInterval = 30
 
     // MARK: - Orientation
 
@@ -283,12 +384,8 @@ nonisolated final class MediaConverterService: Sendable {
     ///
     /// Timing follows the source: length, frame rate and playback speed are
     /// preserved, so a 60fps clip targeted at 30fps drops frames instead of
-    /// turning into slow motion. Picture and sound come off separate readers,
-    /// so sound never depends on the picture finishing first, and one loop
-    /// feeds whichever writer input has room. The whole encode runs off the
-    /// main actor; cancelling the calling task abandons it and removes the
-    /// half-written file.
-    @concurrent
+    /// turning into slow motion. Audio runs on its own reader, so it no longer
+    /// depends on the picture finishing first.
     func transcode(
         source: URL,
         spec: MediaConversionSpec,
@@ -404,18 +501,9 @@ nonisolated final class MediaConverterService: Sendable {
             }
         }
 
-        guard videoReader.startReading() else { throw TranscodeError.setupFailed }
-        if let reader = audioReader, !reader.startReading() {
-            // Sound is optional; a silent clip still beats a failed import.
-            audioReader = nil
-            audioOutput = nil
-        }
-
         // MARK: Writer
 
         guard let writer = try? AVAssetWriter(outputURL: outputURL, fileType: .mov) else {
-            videoReader.cancelReading()
-            audioReader?.cancelReading()
             throw TranscodeError.setupFailed
         }
         writer.shouldOptimizeForNetworkUse = false
@@ -448,11 +536,7 @@ nonisolated final class MediaConverterService: Sendable {
         let videoInput = AVAssetWriterInput(mediaType: .video, outputSettings: writerSettings)
         videoInput.expectsMediaDataInRealTime = false
         videoInput.transform = .identity
-        guard writer.canAdd(videoInput) else {
-            videoReader.cancelReading()
-            audioReader?.cancelReading()
-            throw TranscodeError.setupFailed
-        }
+        guard writer.canAdd(videoInput) else { throw TranscodeError.setupFailed }
         writer.add(videoInput)
 
         // Only the compatibility path renders its own frames and needs a pool.
@@ -468,8 +552,6 @@ nonisolated final class MediaConverterService: Sendable {
             )
         }
 
-        // The sound input is only added once its reader is known to be
-        // running, so the writer never waits on an input nothing will feed.
         var audioInput: AVAssetWriterInput?
         if audioOutput != nil {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
@@ -485,6 +567,13 @@ nonisolated final class MediaConverterService: Sendable {
             }
         }
 
+        guard videoReader.startReading() else { throw TranscodeError.setupFailed }
+        if let reader = audioReader, !reader.startReading() {
+            // Sound is optional; a silent clip still beats a failed import.
+            audioInput = nil
+            audioOutput = nil
+            audioReader = nil
+        }
         guard writer.startWriting() else {
             videoReader.cancelReading()
             audioReader?.cancelReading()
@@ -492,74 +581,111 @@ nonisolated final class MediaConverterService: Sendable {
         }
         writer.startSession(atSourceTime: .zero)
 
-        // MARK: Pump
+        let run = TranscodeRun(
+            videoReader: videoReader,
+            audioReader: audioReader,
+            writer: writer,
+            totalSeconds: totalSeconds
+        )
 
+        let hasAudio = audioOutput != nil
+        let capturedStrategy = strategy
         let minimumInterval = 1.0 / Double(targetFrameRate)
         let ciContext = CIContext(options: [.useSoftwareRenderer: false, .cacheIntermediates: false])
         let orientation = Self.displayOrientation(for: preferredTransform)
-        var tally = EncodeTally(totalSeconds: totalSeconds)
 
-        /// Tears the encode down and hands back the reason, so every failure
-        /// path is one `throw abandon(...)`.
-        func abandon(_ error: TranscodeError) -> TranscodeError {
-            videoReader.cancelReading()
-            audioReader?.cancelReading()
-            writer.cancelWriting()
-            try? FileManager.default.removeItem(at: outputURL)
-            return error
-        }
+        let boxedVideoInput = UnsafeSendableBox(videoInput)
+        let boxedComposition = UnsafeSendableBox(compositionOutput)
+        let boxedTrack = UnsafeSendableBox(trackOutput)
+        let boxedAdaptor = UnsafeSendableBox(adaptor)
+        let boxedAudioInput = UnsafeSendableBox(audioInput)
+        let boxedAudioOutput = UnsafeSendableBox(audioOutput)
+        let boxedContext = UnsafeSendableBox(ciContext)
+        let boxedRun = UnsafeSendableBox(run)
+        let boxedTimer = UnsafeSendableBox(DispatchSource.makeTimerSource(queue: controlQueue))
 
-        do {
-            var videoDone = false
-            var audioDone = audioInput == nil
-            var lastProgress = ContinuousClock.now
+        let group = DispatchGroup()
+        let stallTimeout = self.stallTimeout
+        let controlQueue = self.controlQueue
 
-            while !(videoDone && audioDone) {
-                try Task.checkCancellation()
-                var progressed = false
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<TranscodeSummary, Error>) in
+                let box = ContinuationBox(continuation)
 
-                if !videoDone, videoInput.isReadyForMoreMediaData {
-                    progressed = true
-                    let next: CMSampleBuffer?
-                    switch strategy {
-                    case .fast: next = compositionOutput?.copyNextSampleBuffer()
-                    case .compatibility: next = trackOutput?.copyNextSampleBuffer()
+                // Watchdog: an encode that appends nothing for the timeout is
+                // wedged, and waiting forever is worse than reporting it.
+                let timer = boxedTimer.value
+                timer.schedule(deadline: .now() + 5, repeating: 5)
+                timer.setEventHandler {
+                    let activeRun = boxedRun.value
+                    if activeRun.secondsSinceActivity > stallTimeout {
+                        activeRun.markStalled()
+                    }
+                }
+                timer.resume()
+
+                // MARK: Video pump
+
+                group.enter()
+                boxedVideoInput.value.requestMediaDataWhenReady(on: videoQueue) {
+                    let input = boxedVideoInput.value
+                    let activeRun = boxedRun.value
+
+                    func finishVideo() {
+                        if activeRun.closeVideoInput() {
+                            input.markAsFinished()
+                            group.leave()
+                        }
                     }
 
-                    guard let sampleBuffer = next else {
-                        if videoReader.status == .failed {
-                            throw abandon(.writeFailed(
-                                videoReader.error?.localizedDescription ?? "could not read the clip"
-                            ))
-                        }
-                        videoInput.markAsFinished()
-                        videoDone = true
-                        continue
-                    }
-
-                    let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-                    let seconds = CMTimeGetSeconds(pts)
-
-                    switch strategy {
-                    case .fast:
-                        // The compositor already produced the target size and
-                        // cadence, so the buffer goes straight through with its
-                        // own timestamp intact.
-                        guard videoInput.append(sampleBuffer) else {
-                            throw abandon(.writeFailed(
-                                writer.error?.localizedDescription ?? "a frame was rejected"
-                            ))
-                        }
-                        if let progress = tally.didAppendFrame(atSeconds: seconds) {
-                            onProgress?(progress)
+                    while input.isReadyForMoreMediaData {
+                        if activeRun.isStopping {
+                            finishVideo()
+                            return
                         }
 
-                    case .compatibility:
-                        // Drop frames the target frame rate has no room for,
-                        // rather than stretching the clip.
-                        guard tally.acceptsFrame(atSeconds: seconds, minimumInterval: minimumInterval),
-                              let sourceBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
-                              let adaptor,
+                        let next: CMSampleBuffer? = capturedStrategy == .fast
+                            ? boxedComposition.value?.copyNextSampleBuffer()
+                            : boxedTrack.value?.copyNextSampleBuffer()
+
+                        guard let sampleBuffer = next else {
+                            if activeRun.videoReader.status == .failed {
+                                activeRun.fail(.writeFailed(
+                                    activeRun.videoReader.error?.localizedDescription ?? "could not read the clip"
+                                ))
+                            }
+                            finishVideo()
+                            return
+                        }
+
+                        let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                        let seconds = CMTimeGetSeconds(pts)
+
+                        if capturedStrategy == .fast {
+                            // The compositor already produced the target size
+                            // and cadence, so the buffer goes straight through
+                            // with its own timestamp intact.
+                            if input.append(sampleBuffer) {
+                                if let progress = activeRun.didAppendFrame(atSeconds: seconds) {
+                                    onProgress?(progress)
+                                }
+                            } else {
+                                activeRun.fail(.writeFailed(
+                                    activeRun.writer.error?.localizedDescription ?? "a frame was rejected"
+                                ))
+                                finishVideo()
+                                return
+                            }
+                            continue
+                        }
+
+                        // Compatibility path: drop frames the target frame rate
+                        // has no room for, rather than stretching the clip.
+                        guard activeRun.acceptsFrame(atSeconds: seconds, minimumInterval: minimumInterval) else {
+                            continue
+                        }
+                        guard let sourceBuffer = CMSampleBufferGetImageBuffer(sampleBuffer),
+                              let adaptor = boxedAdaptor.value,
                               let pool = adaptor.pixelBufferPool else {
                             continue
                         }
@@ -583,67 +709,102 @@ nonisolated final class MediaConverterService: Sendable {
                         var rendered: CVPixelBuffer?
                         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &rendered)
                         guard let outputBuffer = rendered else { continue }
-                        ciContext.render(image, to: outputBuffer)
+                        boxedContext.value.render(image, to: outputBuffer)
 
-                        guard adaptor.append(outputBuffer, withPresentationTime: pts) else {
-                            throw abandon(.writeFailed(
-                                writer.error?.localizedDescription ?? "a frame was rejected"
+                        if adaptor.append(outputBuffer, withPresentationTime: pts) {
+                            if let progress = activeRun.didAppendFrame(atSeconds: seconds) {
+                                onProgress?(progress)
+                            }
+                        } else {
+                            activeRun.fail(.writeFailed(
+                                activeRun.writer.error?.localizedDescription ?? "a frame was rejected"
+                            ))
+                            finishVideo()
+                            return
+                        }
+                    }
+                }
+
+                // MARK: Audio pump
+
+                if let audioInput = boxedAudioInput.value, boxedAudioOutput.value != nil {
+                    group.enter()
+                    audioInput.requestMediaDataWhenReady(on: audioQueue) {
+                        let activeRun = boxedRun.value
+                        guard let output = boxedAudioOutput.value else {
+                            if activeRun.closeAudioInput() {
+                                audioInput.markAsFinished()
+                                group.leave()
+                            }
+                            return
+                        }
+
+                        func finishAudio() {
+                            if activeRun.closeAudioInput() {
+                                audioInput.markAsFinished()
+                                group.leave()
+                            }
+                        }
+
+                        while audioInput.isReadyForMoreMediaData {
+                            if activeRun.isStopping {
+                                finishAudio()
+                                return
+                            }
+                            guard let sample = output.copyNextSampleBuffer() else {
+                                finishAudio()
+                                return
+                            }
+                            if audioInput.append(sample) {
+                                activeRun.didAppendAudio()
+                            } else {
+                                // Losing sound is not worth failing the clip.
+                                finishAudio()
+                                return
+                            }
+                        }
+                    }
+                }
+
+                // MARK: Completion
+
+                group.notify(queue: controlQueue) {
+                    let activeRun = boxedRun.value
+                    boxedTimer.value.cancel()
+
+                    func abandon(_ error: TranscodeError) {
+                        activeRun.writer.cancelWriting()
+                        try? FileManager.default.removeItem(at: outputURL)
+                        box.resume(throwing: error)
+                    }
+
+                    if activeRun.isCancelled { abandon(.cancelled); return }
+                    if activeRun.isStalled { abandon(.stalled); return }
+                    if let failure = activeRun.storedFailure { abandon(failure); return }
+                    guard activeRun.frameCount > 0 else { abandon(.noFramesWritten); return }
+
+                    let frames = activeRun.frameCount
+                    let wroteAudio = activeRun.audioSampleCount > 0
+                    activeRun.writer.finishWriting {
+                        if activeRun.writer.status == .completed {
+                            onProgress?(1.0)
+                            box.resume(returning: TranscodeSummary(
+                                frameCount: frames,
+                                hasAudio: hasAudio && wroteAudio,
+                                durationSeconds: totalSeconds,
+                                strategy: capturedStrategy
+                            ))
+                        } else {
+                            try? FileManager.default.removeItem(at: outputURL)
+                            box.resume(throwing: TranscodeError.writeFailed(
+                                activeRun.writer.error?.localizedDescription ?? "the file could not be finished"
                             ))
                         }
-                        if let progress = tally.didAppendFrame(atSeconds: seconds) {
-                            onProgress?(progress)
-                        }
                     }
-                    lastProgress = ContinuousClock.now
-                }
-
-                if !audioDone, let audioInput, let audioOutput, audioInput.isReadyForMoreMediaData {
-                    progressed = true
-                    guard let sample = audioOutput.copyNextSampleBuffer() else {
-                        audioInput.markAsFinished()
-                        audioDone = true
-                        continue
-                    }
-                    if audioInput.append(sample) {
-                        tally.audioSamples += 1
-                    } else {
-                        // Losing sound is not worth failing the clip.
-                        audioInput.markAsFinished()
-                        audioDone = true
-                    }
-                    lastProgress = ContinuousClock.now
-                }
-
-                if !progressed {
-                    // Neither input has room: the writer is draining. A writer
-                    // that never comes back is wedged, and reporting that beats
-                    // waiting forever.
-                    if ContinuousClock.now - lastProgress > Self.stallTimeout {
-                        throw abandon(.stalled)
-                    }
-                    try await Task.sleep(for: Self.idleInterval)
                 }
             }
-
-            guard tally.frames > 0 else { throw abandon(.noFramesWritten) }
-
-            await writer.finishWriting()
-            guard writer.status == .completed else {
-                try? FileManager.default.removeItem(at: outputURL)
-                throw TranscodeError.writeFailed(
-                    writer.error?.localizedDescription ?? "the file could not be finished"
-                )
-            }
-
-            onProgress?(1.0)
-            return TranscodeSummary(
-                frameCount: tally.frames,
-                hasAudio: audioInput != nil && tally.audioSamples > 0,
-                durationSeconds: totalSeconds,
-                strategy: strategy
-            )
-        } catch is CancellationError {
-            throw abandon(.cancelled)
+        } onCancel: {
+            boxedRun.value.cancel()
         }
     }
 
@@ -651,7 +812,6 @@ nonisolated final class MediaConverterService: Sendable {
 
     /// Confirms a finished file is the right shape, the right length, and can
     /// actually be decoded — so a broken encode never reaches a camera slot.
-    @concurrent
     func verify(url: URL, spec: MediaConversionSpec, expectedSeconds: Double) async throws {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw TranscodeError.verificationFailed("the file is missing")

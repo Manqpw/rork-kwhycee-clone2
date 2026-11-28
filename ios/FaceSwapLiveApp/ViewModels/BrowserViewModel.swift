@@ -61,10 +61,8 @@ final class BrowserViewModel {
     /// Drops the `files` fallback and stops replacing built-in input methods.
     var accessorHardening: Bool = false
 
-    /// Reports remaining wrappers as built-in code. The disguise is shared
-    /// across same-origin frames and installs before page code runs, so it is
-    /// the shipped default; turn it off only to debug a hook's real source.
-    var maskWrappersAsNative: Bool = true
+    /// Reports remaining wrappers as built-in code. Itself detectable, hence opt-in.
+    var maskWrappersAsNative: Bool = false
 
     /// Transient note shown after a change that needed a page reload.
     var stealthNotice: String?
@@ -91,9 +89,6 @@ final class BrowserViewModel {
     /// Set when Media Controls should hand straight over to the audit sheet as it
     /// closes, so the two screens chain instead of racing a fixed pause.
     var opensDeviceProfileAfterDismiss: Bool = false
-
-    /// Set when Media Controls should open the My Media tab as it closes.
-    var opensMyMediaAfterDismiss: Bool = false
 
     /// Camera a site is currently pulling from, reported by the page.
     var activeStreamFacing: CameraFacing?
@@ -163,12 +158,6 @@ final class BrowserViewModel {
 
     /// Full-screen editor request; presented once at the app root.
     var frameCheckRequest: FrameCheckRequest?
-    /// A still the page is already drawing, read without new page names.
-    var livingFeed: LivingFeedSignal?
-    /// The living-still preview. Nil when tracking is off or strength is 0.
-    var livingPreview: UIImage?
-    /// Bumps when the page rebuilds the still, so the warp can reattach.
-    var mediaGeneration: Int = 0
     /// Set when Media Controls should hand over to the editor as it closes.
     var frameCheckAfterDismiss: FrameCheckRequest?
     /// Faces and import originals, remembered per still.
@@ -182,8 +171,6 @@ final class BrowserViewModel {
     var activeProfile: DeviceProfile?
     let videoLibrary = VideoLibraryService()
     let constraintLog = ConstraintLogService()
-    /// Live tail of pipeline errors and repairs, shown in Diagnostics.
-    let pipelineLog = PipelineLogStore()
     let siteHistory = SiteHistoryService()
     let downloadService = DownloadService()
 
@@ -199,11 +186,6 @@ final class BrowserViewModel {
     private var convertedBackVideoURL: URL?
     private var convertedFrontVideoURL2: URL?
     private var convertedBackVideoURL2: URL?
-
-    /// The still preparation running for each front slot. A fresh import
-    /// into the same slot cancels the one before it, so a slow first photo
-    /// can never land on top of a quicker second pick.
-    private var frontStillTasks: [Int: Task<Void, Never>] = [:]
 
     var hasFrontSource: Bool { frontSourceType != nil || frontSourceType2 != nil }
     var hasBackSource: Bool { backSourceType != nil || backSourceType2 != nil }
@@ -311,12 +293,8 @@ final class BrowserViewModel {
 
     private let bookmarksKey = "browser_bookmarks_v1"
 
-    let keptStills = KeptStillStore()
-    let photoMemory = PhotoMemoryStore()
-
     init() {
         loadBookmarks()
-        restoreKeptStills()
     }
 
     func navigateTo(_ input: String) {
@@ -415,7 +393,6 @@ final class BrowserViewModel {
         }
 
         resetSlotPresentation(facing: facing, slot: slot)
-        dropKeptSlot(facing: facing, slot: slot.rawValue)
 
         // Fresh media means the user intends to use it — enable delivery now
         // that a source exists. Manual switch-off stays sticky until the next
@@ -436,35 +413,31 @@ final class BrowserViewModel {
             conversionProgress = "Preparing front media \(slot.label)…"
             conversionPercent = 0.5
             let keepsPixels = preparedForFrame
-            frontStillTasks[slotIndex]?.cancel()
-            frontStillTasks[slotIndex] = Task { [weak self] in
-                let prepared = await Self.prepareFrontStill(
-                    image,
-                    keepsPixels: keepsPixels,
-                    converter: converter,
-                    exif: exif,
-                    camera: cam,
-                    hardware: hw
-                )
-                guard let self, !Task.isCancelled else { return }
-                if slotIndex == 0 {
-                    self.frontImage = prepared.converted
-                    self.imageSchemeHandler.frontImageData = prepared.exifData
-                    self.imageSchemeHandler.setFrontSourceImage(prepared.converted, slot: 0)
-                } else {
-                    self.frontImage2 = prepared.converted
-                    self.imageSchemeHandler.setFrontSourceImage(prepared.converted, slot: 1)
+            Task.detached {
+                let converted = keepsPixels ? image : converter.prepareStillForInjection(image)
+                let exifData = exif.jpegDataWithEXIF(image: converted, camera: cam, hardware: hw)
+                // Frame Check keeps a reduced copy of the import behind the
+                // preparation, so AI Expand can start from real pixels.
+                let original = keepsPixels ? nil : Self.reducedOriginal(image)
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    if slotIndex == 0 {
+                        self.frontImage = converted
+                        self.imageSchemeHandler.frontImageData = exifData
+                        self.imageSchemeHandler.setFrontSourceImage(converted, slot: 0)
+                    } else {
+                        self.frontImage2 = converted
+                        self.imageSchemeHandler.setFrontSourceImage(converted, slot: 1)
+                    }
+                    self.isConverting = false
+                    self.conversionProgress = ""
+                    self.conversionPercent = 0
+                    self.noteFrameImport(stored: converted, original: original)
+                    if !keepsPixels {
+                        self.autoPrepareFraming(facing: .front, slot: slotIndex)
+                    }
+                    if self.isMediaActive { self.syncMediaToPage() }
                 }
-                self.isConverting = false
-                self.conversionProgress = ""
-                self.conversionPercent = 0
-                self.noteFrameImport(stored: prepared.converted, original: prepared.original)
-                if !keepsPixels {
-                    self.autoPrepareFraming(facing: .front, slot: slotIndex)
-                }
-                self.rememberKeptSlot(facing: .front, slot: slotIndex)
-                self.ensureFaceMap(for: prepared.converted)
-                if self.isMediaActive { self.syncMediaToPage() }
             }
         } else if facing == .back {
             // Back Take Photo path stamps the native template on demand, so there is
@@ -482,8 +455,6 @@ final class BrowserViewModel {
             if !preparedForFrame {
                 autoPrepareFraming(facing: .back, slot: slot.rawValue)
             }
-            rememberKeptSlot(facing: .back, slot: slot.rawValue)
-            ensureFaceMap(for: image)
             if isMediaActive { syncMediaToPage() }
         } else {
             generateEXIFForImage(image, facing: facing, slot: slot)
@@ -491,72 +462,36 @@ final class BrowserViewModel {
             if !preparedForFrame {
                 autoPrepareFraming(facing: facing, slot: slot.rawValue)
             }
-            rememberKeptSlot(facing: facing, slot: slot.rawValue)
-            ensureFaceMap(for: image)
             if isMediaActive { syncMediaToPage() }
         }
     }
 
     private func generateEXIFForImage(_ image: UIImage, facing: CameraFacing, slot: SequenceSlot) {
-        let slotIndex = slot.rawValue
-        if facing == .back {
-            // Back stills are stamped on demand, so there is nothing to compute.
-            imageSchemeHandler.setBackSourceImage(image, slot: slotIndex)
-            imageSchemeHandler.stampBackOnDemand = true
-            if slotIndex == 0 { imageSchemeHandler.backImageData = nil }
-            return
-        }
-
-        let cam = activeProfile?.frontCamera
+        let cam: CameraDeviceSpec? = facing == .front ? activeProfile?.frontCamera : activeProfile?.backCamera
         let hw = activeProfile?.deviceHardware
         let exif = exifService
-        frontStillTasks[slotIndex]?.cancel()
-        frontStillTasks[slotIndex] = Task { [weak self] in
-            let data = await Self.stampEXIF(image, exif: exif, camera: cam, hardware: hw)
-            guard let self, !Task.isCancelled else { return }
-            if slotIndex == 0 {
-                self.imageSchemeHandler.frontImageData = data
-                self.imageSchemeHandler.setFrontSourceImage(image, slot: 0)
+        let slotIndex = slot.rawValue
+        Task.detached {
+            if facing == .back {
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    self.imageSchemeHandler.setBackSourceImage(image, slot: slotIndex)
+                    self.imageSchemeHandler.stampBackOnDemand = true
+                    if slotIndex == 0 { self.imageSchemeHandler.backImageData = nil }
+                }
             } else {
-                self.imageSchemeHandler.setFrontSourceImage(image, slot: 1)
+                let data = exif.jpegDataWithEXIF(image: image, camera: cam, hardware: hw)
+                await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    if slotIndex == 0 {
+                        self.imageSchemeHandler.frontImageData = data
+                        self.imageSchemeHandler.setFrontSourceImage(image, slot: 0)
+                    } else {
+                        self.imageSchemeHandler.setFrontSourceImage(image, slot: 1)
+                    }
+                }
             }
         }
-    }
-
-    /// A front still made ready for injection, off the main actor.
-    nonisolated private struct PreparedFrontStill: Sendable {
-        let converted: UIImage
-        let exifData: Data?
-        /// Reduced copy of the import kept behind the preparation, so AI
-        /// Expand can start from real pixels. `nil` when the pixels were kept.
-        let original: UIImage?
-    }
-
-    /// Resizing, EXIF stamping and the Frame Check copy are all heavy; they
-    /// run on the concurrent pool and only plain values come back.
-    @concurrent
-    nonisolated private static func prepareFrontStill(
-        _ image: UIImage,
-        keepsPixels: Bool,
-        converter: MediaConverterService,
-        exif: EXIFMetadataService,
-        camera: CameraDeviceSpec?,
-        hardware: DeviceHardwareSpec?
-    ) async -> PreparedFrontStill {
-        let converted = keepsPixels ? image : converter.prepareStillForInjection(image)
-        let exifData = exif.jpegDataWithEXIF(image: converted, camera: camera, hardware: hardware)
-        let original = keepsPixels ? nil : reducedOriginal(image)
-        return PreparedFrontStill(converted: converted, exifData: exifData, original: original)
-    }
-
-    @concurrent
-    nonisolated private static func stampEXIF(
-        _ image: UIImage,
-        exif: EXIFMetadataService,
-        camera: CameraDeviceSpec?,
-        hardware: DeviceHardwareSpec?
-    ) async -> Data? {
-        exif.jpegDataWithEXIF(image: image, camera: camera, hardware: hardware)
     }
 
     /// - Parameter isPrepared: the clip already carries this camera's exact
@@ -568,8 +503,6 @@ final class BrowserViewModel {
             let hasOne = facing == .front ? frontSourceType != nil : backSourceType != nil
             guard hasOne else { return }
         }
-
-        dropKeptSlot(facing: facing, slot: slot.rawValue)
 
         switch (facing, slot) {
         case (.front, .one):
@@ -773,8 +706,6 @@ final class BrowserViewModel {
             frontVideoURL2 = nil
             frontSourceType2 = nil
             imageSchemeHandler.setFrontSourceImage(nil, slot: 1)
-            rememberKeptSlot(facing: .front, slot: 0)
-            dropKeptSlot(facing: .front, slot: 1)
         case .back:
             guard backSourceType2 != nil else {
                 clearSlot(facing: .back, slot: .one)
@@ -805,8 +736,6 @@ final class BrowserViewModel {
             backVideoURL2 = nil
             backSourceType2 = nil
             imageSchemeHandler.setBackSourceImage(nil, slot: 1)
-            rememberKeptSlot(facing: .back, slot: 0)
-            dropKeptSlot(facing: .back, slot: 1)
         }
     }
 
@@ -851,7 +780,6 @@ final class BrowserViewModel {
             if let old = convertedBackVideoURL2 { try? FileManager.default.removeItem(at: old); convertedBackVideoURL2 = nil }
             backCrop2 = .identity
         }
-        dropKeptSlot(facing: facing, slot: slot.rawValue)
     }
 
     func clearAllSources() {
@@ -863,7 +791,6 @@ final class BrowserViewModel {
     }
 
     func clearAllSequences() {
-        keptStills.clearAll()
         clearAllSources()
         imageSchemeHandler.clearAllSourceImages()
         frontQueueIndex = 0
@@ -1011,7 +938,6 @@ final class BrowserViewModel {
             settings: behavior.settings,
             audit: behavior.audit,
             reportStatus: shouldReportStatus,
-            errorCapture: behavior.settings.pipelineErrorLog,
             motionFrozen: isMotionFrozen,
             identitySecret: behavior.settings.useAuditProfile ? behavior.identitySecret : "",
             frontCrop: frontCrop,
@@ -1069,165 +995,6 @@ final class BrowserViewModel {
         // Grants may have been revoked by the change, so push this site's fresh
         // answer instead of letting the old one linger.
         applySiteState()
-    }
-
-    // MARK: - Pipeline health
-
-    /// What the last page status message said, so the indicator can tell a
-    /// live feed from a silent one. Any status message proves the patch is
-    /// still alive on this page.
-    private(set) var lastStatusAt: Date?
-    /// The most recent heartbeat answer from the page.
-    private(set) var lastHealth: PipelineHealth?
-    /// Consecutive watchdog ticks that found a dropped hook.
-    private var pipelineRepairStreak: Int = 0
-    private var watchdogTask: Task<Void, Never>?
-
-    /// Reload circuit breaker: one quiet reload per site per cooldown. While
-    /// the breaker is engaged the watchdog watches only — a hostile page that
-    /// keeps clobbering its hooks gets a red dot and a logged warning, never
-    /// a repair/reload loop.
-    private var quietReloadedAt: [String: Date] = [:]
-    private var repairsPausedUntil: [String: Date] = [:]
-    private let reloadCooldown: TimeInterval = 600
-
-    /// Latest native snapshot of the page, for the tiny look-in. Captured
-    /// with the web view's own snapshot API, which the page cannot observe.
-    private(set) var peekFrame: UIImage?
-
-    /// The dot beside the pill. Green feed flowing, amber requested-but-silent,
-    /// red hooks lost, grey no media — read from state this view model already
-    /// holds, so it adds no new traffic.
-    var pipelineIndicator: PipelineIndicator {
-        guard isMediaActive, hasSource else { return .off }
-        if pipelineRepairStreak > 0 { return .lost }
-        if let health = lastHealth, health.hasDroppedHook { return .lost }
-        // The page's own active/inactive reports are the truthful signal: they
-        // arrive at stream start and end, and navigation resets them. A status
-        // timestamp cannot be trusted for freshness — a healthy feed reports
-        // once and then just keeps painting, so it must stay green.
-        return isLiveStreamActive ? .flowing : .silent
-    }
-
-    /// The page is going away: its status answers and health belonged to it.
-    func notePipelinePageChange() {
-        lastStatusAt = nil
-        lastHealth = nil
-        pipelineRepairStreak = 0
-    }
-
-    /// True when this site has not had a quiet reload inside the cooldown.
-    private func canQuietReload(host: String) -> Bool {
-        guard let last = quietReloadedAt[host] else { return true }
-        return Date().timeIntervalSince(last) >= reloadCooldown
-    }
-
-    /// Starts the heartbeat once; every tick re-checks its own conditions.
-    private func ensurePipelineWatchdog() {
-        guard watchdogTask == nil else { return }
-        watchdogTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3))
-                guard let self, !Task.isCancelled else { return }
-                self.runPipelineWatchdogTick()
-            }
-        }
-    }
-
-    /// One heartbeat. Asks the page for its own health and repairs silently.
-    private func runPipelineWatchdogTick() {
-        guard behavior.settings.watchdogAutoRepair else { return }
-        guard isMediaActive, hasSource, let webView else {
-            pipelineRepairStreak = 0
-            return
-        }
-        // Discipline: never repair while a request card is up, while the page
-        // is navigating or still loading, or while the app is not active — so
-        // the watchdog can never race a navigation, fight the prompt-hold
-        // machinery, or repair a half-loaded document. A skipped tick is
-        // silent: the next one re-checks.
-        guard pendingPrompt == nil, !isLoading,
-              UIApplication.shared.applicationState == .active else { return }
-        webView.evaluateJavaScript(StyleSheetProvider.pipelineHealthScript) { [weak self] result, _ in
-            Task { @MainActor in
-                guard let self else { return }
-                let raw = (result as? String) ?? "none"
-                guard raw != "none",
-                      let data = raw.data(using: .utf8),
-                      let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-                let health = PipelineHealth(
-                    feedActive: (dict["a"] as? Int ?? 0) == 1,
-                    getUserMediaHooked: (dict["gum"] as? Int ?? 0) == 1,
-                    enumerateDevicesHooked: (dict["enu"] as? Int ?? 0) == 1,
-                    clickHooked: (dict["clk"] as? Int ?? 1) == 1,
-                    liveFeed: (dict["live"] as? Int ?? 0) == 1,
-                    frozen: (dict["frz"] as? Int ?? 0) == 1,
-                    loopIdleMs: dict["tick"] as? Int ?? 0,
-                    hardened: (dict["hard"] as? Int ?? 0) == 1
-                )
-                self.lastHealth = health
-                guard health.feedActive else {
-                    self.pipelineRepairStreak = 0
-                    return
-                }
-                guard health.hasDroppedHook else {
-                    self.pipelineRepairStreak = 0
-                    // A page that proves itself healthy lifts the breaker for
-                    // its site, so a genuine page change recovers on its own.
-                    if health.feedActive {
-                        self.repairsPausedUntil.removeValue(forKey: self.currentURL?.host() ?? "")
-                    }
-                    return
-                }
-                self.pipelineRepairStreak += 1
-                let site = self.currentURL?.host() ?? ""
-                // Circuit breaker engaged: watch only. The dot stays honest
-                // because the health answer itself keeps reporting the drop.
-                if let until = self.repairsPausedUntil[site], Date() < until { return }
-                if self.pipelineRepairStreak >= 3 {
-                    self.pipelineRepairStreak = 0
-                    if self.canQuietReload(host: site) {
-                        self.quietReloadedAt[site] = Date()
-                        self.repairsPausedUntil[site] = Date().addingTimeInterval(self.reloadCooldown)
-                        self.pipelineLog.addRepair(site: site, "The page kept losing its hooks — one quiet reload, then watch-only for ten minutes.")
-                        self.webView?.reload()
-                    } else {
-                        self.pipelineLog.addError(site: site, "Hooks keep dropping past the reload cooldown — watching only, dot stays red.")
-                    }
-                    return
-                }
-                // First answer: put the page's own captured wrappers back, then
-                // re-send the feed. The next heartbeat verifies the restore.
-                self.webView?.evaluateJavaScript(StyleSheetProvider.repairHooksScript) { [weak self] result, _ in
-                    Task { @MainActor in
-                        guard let self else { return }
-                        let site = self.currentURL?.host() ?? ""
-                        let outcome = (result as? String) ?? "none"
-                        switch outcome {
-                        case "intact":
-                            self.pipelineLog.addRepair(site: site, "Hooks read intact again — re-sending the feed.")
-                        case "none":
-                            self.pipelineLog.addError(site: site, "Could not reach the page state to restore its hooks.")
-                        default:
-                            self.pipelineLog.addRepair(site: site, "Restored \(outcome) — re-sending the feed.")
-                        }
-                        self.forceReinject()
-                    }
-                }
-            }
-        }
-    }
-
-    /// One look-in frame. A failed page snapshot falls back to a native mirror
-    /// of the media being served, so the thumbnail never goes blank mid-feed.
-    func capturePeekFrame() {
-        guard behavior.settings.showLivePeek, isMediaActive, hasSource, let webView else { return }
-        webView.takeSnapshot(with: nil) { [weak self] image, _ in
-            Task { @MainActor in
-                guard let self else { return }
-                self.peekFrame = image ?? self.sourceImage
-            }
-        }
     }
 
     // MARK: - Freeze
@@ -1319,11 +1086,9 @@ final class BrowserViewModel {
                 case "live":
                     // The page keeps its own queue pointer, so read the frame
                     // back in case the rebuild changed what is being drawn into.
-                    self.mediaGeneration += 1
                     self.refreshLiveFrameSize()
                     self.markReinjected("Feed re-sent")
                 case "cleared":
-                    self.mediaGeneration += 1
                     self.refreshLiveFrameSize()
                     self.markReinjected("Cleared a stuck change")
                 default:
@@ -1426,8 +1191,6 @@ final class BrowserViewModel {
             imageSchemeHandler.backImageData = nil
             imageSchemeHandler.stampBackOnDemand = true
         }
-        rememberKeptSlot(facing: facing, slot: 0)
-        rememberKeptSlot(facing: facing, slot: 1)
         syncMediaToPage()
     }
 
@@ -1436,17 +1199,6 @@ final class BrowserViewModel {
     /// Status ping from the page: which camera is being pulled, and where the
     /// queues currently sit. Only sent while the pill is switched on.
     func handleStatusMessage(_ payload: [String: Any]) {
-        // Pipeline error capture: a swallowed page-side failure, posted over
-        // the private channel. Nothing else in this payload is meaningful.
-        if payload["err"] as? Bool == true {
-            let whereTag = payload["w"] as? String ?? "page"
-            let message = payload["m"] as? String ?? "unknown"
-            pipelineLog.addError(site: currentURL?.host() ?? "", "\(whereTag): \(message)")
-            return
-        }
-        ensurePipelineWatchdog()
-        // Any other message proves the patch is alive on this page.
-        lastStatusAt = Date()
         if let refused = payload["refused"] as? String {
             let name = payload["name"] as? String ?? "OverconstrainedError"
             let message = payload["message"] as? String ?? "Invalid constraint"
@@ -1709,16 +1461,7 @@ final class BrowserViewModel {
     }
 
     func syncMediaToPage() {
-        ensurePipelineWatchdog()
         guard let webView else { return }
-
-        // Arm the request gate first, in its own queued write, so a camera
-        // request fired while the full state below is still in flight holds
-        // instead of falling through to the real camera.
-        webView.evaluateJavaScript(
-            StyleSheetProvider.mediaGateScript(armed: isMediaActive && hasSource),
-            completionHandler: nil
-        )
 
         if frontSourceType == .video, let url = frontVideoURL {
             schemeHandler.frontVideoFileURL = url
@@ -1833,10 +1576,6 @@ final class BrowserViewModel {
             "var s=\(StyleSheetProvider.fslStateAccessorJS);",
             "if(!s)return;",
             "s.a=true;",
-            // The gate is armed for the document too: the full state below is
-            // written in this same script, but the arm flag makes the gap
-            // airtight even if a later write is ever delayed.
-            "s.arm=true;",
             "s.ra=\(replaceAll);",
             "s.adv='\(adv)';",
             "s.defFacing='\(defFacing)';",

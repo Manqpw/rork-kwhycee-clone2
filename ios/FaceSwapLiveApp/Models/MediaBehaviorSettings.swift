@@ -99,22 +99,6 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
     /// Optional front-still smirk/smile prep. Off = no extra buttons.
     var frontFaceButtons: Bool = false
 
-    /// Found / lost / calibrated ticks for face tracking. Silent with Reduce
-    /// Motion either way; never on blinks.
-    var faceTrackingHaptics: Bool = true
-
-    /// Tiny draggable peek at the injected feed, captured natively from the
-    /// web view. Off means nothing is captured and nothing is shown.
-    var showLivePeek: Bool = false
-
-    /// Invisible heartbeat that re-sends the feed when a hook drops.
-    /// App-side only: the page cannot observe it.
-    var watchdogAutoRepair: Bool = true
-
-    /// Reports swallowed pipeline failures over the private channel into
-    /// Diagnostics. Off means the page never posts a failure.
-    var pipelineErrorLog: Bool = true
-
     static let `default` = MediaBehaviorSettings()
 
     /// Pre-upgrade behaviour. Nothing new runs.
@@ -137,11 +121,7 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
         showObservedHUD: false,
         autoOffAfterOnePass: false,
         showSequenceRecap: false,
-        frontFaceButtons: false,
-        faceTrackingHaptics: false,
-        showLivePeek: false,
-        watchdogAutoRepair: false,
-        pipelineErrorLog: false
+        frontFaceButtons: false
     )
 
     /// True when the app behaves exactly as it did before this feature set.
@@ -167,10 +147,6 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
             && !autoOffAfterOnePass
             && !showSequenceRecap
             && !frontFaceButtons
-            && !faceTrackingHaptics
-            && !showLivePeek
-            && !watchdogAutoRepair
-            && !pipelineErrorLog
     }
 
     enum CodingKeys: String, CodingKey {
@@ -193,10 +169,6 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
         case autoOffAfterOnePass
         case showSequenceRecap
         case frontFaceButtons
-        case faceTrackingHaptics
-        case showLivePeek
-        case watchdogAutoRepair
-        case pipelineErrorLog
     }
 
     init(
@@ -218,11 +190,7 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
         showObservedHUD: Bool = false,
         autoOffAfterOnePass: Bool = false,
         showSequenceRecap: Bool = false,
-        frontFaceButtons: Bool = false,
-        faceTrackingHaptics: Bool = true,
-        showLivePeek: Bool = false,
-        watchdogAutoRepair: Bool = true,
-        pipelineErrorLog: Bool = true
+        frontFaceButtons: Bool = false
     ) {
         self.useAuditProfile = useAuditProfile
         self.showControlPill = showControlPill
@@ -243,10 +211,6 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
         self.autoOffAfterOnePass = autoOffAfterOnePass
         self.showSequenceRecap = showSequenceRecap
         self.frontFaceButtons = frontFaceButtons
-        self.faceTrackingHaptics = faceTrackingHaptics
-        self.showLivePeek = showLivePeek
-        self.watchdogAutoRepair = watchdogAutoRepair
-        self.pipelineErrorLog = pipelineErrorLog
     }
 
     init(from decoder: Decoder) throws {
@@ -270,10 +234,6 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
         autoOffAfterOnePass = try c.decodeIfPresent(Bool.self, forKey: .autoOffAfterOnePass) ?? false
         showSequenceRecap = try c.decodeIfPresent(Bool.self, forKey: .showSequenceRecap) ?? false
         frontFaceButtons = try c.decodeIfPresent(Bool.self, forKey: .frontFaceButtons) ?? false
-        faceTrackingHaptics = try c.decodeIfPresent(Bool.self, forKey: .faceTrackingHaptics) ?? true
-        showLivePeek = try c.decodeIfPresent(Bool.self, forKey: .showLivePeek) ?? false
-        watchdogAutoRepair = try c.decodeIfPresent(Bool.self, forKey: .watchdogAutoRepair) ?? true
-        pipelineErrorLog = try c.decodeIfPresent(Bool.self, forKey: .pipelineErrorLog) ?? true
     }
 }
 

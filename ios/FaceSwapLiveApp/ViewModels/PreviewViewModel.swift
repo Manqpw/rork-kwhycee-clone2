@@ -1,14 +1,9 @@
 import SwiftUI
 import AVFoundation
-import CoreImage
 
 @Observable
 @MainActor
 final class PreviewViewModel {
-    /// The latest camera frame, already upright and mirrored as the user expects.
-    var previewFrame: CIImage?
-    /// What the camera area should show right now.
-    var availability: CaptureAvailability = .idle
     var overlayImage: UIImage?
     var selectedSourceImage: UIImage?
     var detectedRect: CGRect = .zero
@@ -22,147 +17,115 @@ final class PreviewViewModel {
     var showCaptureFlash: Bool = false
     var capturedImages: [CapturedImage] = []
     var viewSize: CGSize = .zero
+    var isFrontPosition: Bool = false
     var showDebugOverlay: Bool = false
     var debugLandmarkScreenPoints: [CGPoint] = []
 
-    /// Pixel size of the frames being shown; the space `detectedRect` is mapped from.
-    private var bufferSize: CGSize = .zero
-
-    private let processor: ImageProcessor
-    private let pipeline: FramePipeline
-    private let frames: AsyncStream<FrameOutput>
-    private let captureService: CaptureService
-    private var frameTask: Task<Void, Never>?
-    private var sessionTask: Task<Void, Never>?
-    private var sourceTask: Task<Void, Never>?
-    private var flashTask: Task<Void, Never>?
-
-    init() {
-        let processor = ImageProcessor()
-        // Only the newest frame is ever waiting: a slow main thread drops
-        // frames rather than falling behind the camera.
-        let (stream, continuation) = AsyncStream<FrameOutput>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let pipeline = FramePipeline(processor: processor, sink: continuation)
-        self.processor = processor
-        self.pipeline = pipeline
-        self.frames = stream
-        self.captureService = CaptureService(pipeline: pipeline)
-    }
-
-    var isCameraRunning: Bool { availability == .running }
+    nonisolated(unsafe) let captureService = CaptureService()
+    nonisolated(unsafe) private let processor = ImageProcessor()
+    /// Guards the flags shared between the capture callback queue and the main
+    /// actor: `_frameProcessing`, `_bufferSize` and `_pendingCapture`.
+    nonisolated(unsafe) private let frameLock = NSLock()
+    nonisolated(unsafe) private var _frameProcessing = false
+    nonisolated(unsafe) private var _bufferSize: CGSize = .zero
+    nonisolated(unsafe) private var _pendingCapture: CaptureContext?
 
     func startCapture() {
-        if frameTask == nil {
-            frameTask = Task { [weak self, frames] in
-                for await frame in frames {
-                    guard let self else { return }
-                    self.apply(frame)
+        let processor = self.processor
+
+        captureService.onFrame = { [weak self] buffer in
+            guard let self else { return }
+            self.frameLock.lock()
+            guard !self._frameProcessing else {
+                self.frameLock.unlock()
+                return
+            }
+            self._frameProcessing = true
+            self.frameLock.unlock()
+
+            guard let pixelBuffer = CMSampleBufferGetImageBuffer(buffer) else {
+                self.frameLock.lock()
+                self._frameProcessing = false
+                self.frameLock.unlock()
+                return
+            }
+
+            let isFront = self.captureService.currentPosition == .front
+            let result = processor.detectFeatures(in: pixelBuffer, isFrontPosition: isFront)
+
+            var pendingContext: CaptureContext?
+            self.frameLock.lock()
+            if let result {
+                self._bufferSize = CGSize(
+                    width: CGFloat(result.bufferWidth),
+                    height: CGFloat(result.bufferHeight)
+                )
+            }
+            if let ctx = self._pendingCapture {
+                self._pendingCapture = nil
+                pendingContext = ctx
+            }
+            self.frameLock.unlock()
+
+            var capturedImage: UIImage?
+            if let ctx = pendingContext {
+                capturedImage = processor.compositeCapture(pixelBuffer: pixelBuffer, context: ctx)
+            }
+
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let result {
+                    self.detectedRect = self.convertToScreen(
+                        result.boundingBox,
+                        bufferWidth: result.bufferWidth,
+                        bufferHeight: result.bufferHeight
+                    )
+                    self.roll = result.roll
+                    self.debugLandmarkScreenPoints = result.landmarkPoints.map { point in
+                        self.convertPointToScreen(point, bufferWidth: result.bufferWidth, bufferHeight: result.bufferHeight)
+                    }
+                } else {
+                    self.detectedRect = .zero
+                    self.roll = 0
+                    self.debugLandmarkScreenPoints = []
                 }
+                if let captured = capturedImage {
+                    self.capturedImages.insert(CapturedImage(image: captured), at: 0)
+                }
+                self.frameLock.lock()
+                self._frameProcessing = false
+                self.frameLock.unlock()
             }
         }
-        availability = .starting
-        runSession { service in await service.start() }
+
+        captureService.start()
     }
 
     func stopCapture() {
-        // Cancel whatever is in flight, then stop strictly after it, so a
-        // start that was half-way through cannot leave the camera running.
-        sessionTask?.cancel()
-        let previous = sessionTask
-        sessionTask = Task { [captureService] in
-            _ = await previous?.value
-            await captureService.stop()
-        }
-        availability = .idle
-        previewFrame = nil
-    }
-
-    /// Stops the camera and waits until the session is down, so face tracking
-    /// can take it back without the two sessions colliding.
-    func stopCaptureAndWait() async {
-        sessionTask?.cancel()
-        let previous = sessionTask
-        sessionTask = nil
-        _ = await previous?.value
-        await captureService.stop()
-        availability = .idle
-        previewFrame = nil
-    }
-
-    func switchPosition() {
-        runSession { service in await service.switchPosition() }
-    }
-
-    /// The interface turned; the next frames are stood upright to match.
-    func setRotation(_ rotation: DisplayRotation) {
-        pipeline.setRotation(rotation)
-    }
-
-    /// Session changes queue behind one another so a fast double tap on the
-    /// flip button cannot interleave two reconfigurations.
-    private func runSession(_ operation: @escaping @Sendable (CaptureService) async -> CaptureAvailability) {
-        let previous = sessionTask
-        sessionTask = Task { [weak self, captureService] in
-            _ = await previous?.value
-            let result = await operation(captureService)
-            guard !Task.isCancelled else { return }
-            self?.availability = result
-        }
-    }
-
-    private func apply(_ frame: FrameOutput) {
-        previewFrame = frame.preview
-        bufferSize = frame.bufferSize
-
-        if frame.visionRan {
-            if let result = frame.analysis {
-                detectedRect = convertToScreen(
-                    result.boundingBox,
-                    bufferWidth: result.bufferWidth,
-                    bufferHeight: result.bufferHeight
-                )
-                roll = result.roll
-                debugLandmarkScreenPoints = result.landmarkPoints.map { point in
-                    convertPointToScreen(point, bufferWidth: result.bufferWidth, bufferHeight: result.bufferHeight)
-                }
-            } else {
-                detectedRect = .zero
-                roll = 0
-                debugLandmarkScreenPoints = []
-            }
-        }
-
-        if let captured = frame.captured {
-            capturedImages.insert(CapturedImage(image: captured), at: 0)
-        }
+        captureService.stop()
     }
 
     func selectSourceImage(_ image: UIImage) {
         selectedSourceImage = image
         isProcessingSource = true
-        let processor = self.processor
+        let proc = self.processor
 
-        sourceTask?.cancel()
-        sourceTask = Task { [weak self] in
-            let result = await Self.processSource(image, with: processor)
-            guard let self, !Task.isCancelled else { return }
-            self.isProcessingSource = false
-            if let result {
-                self.overlayImage = result.overlay
-                self.sourceAspectRatio = result.aspectRatio
-                self.isActive = true
-            } else {
-                self.showNoResultAlert = true
-                self.isActive = false
+        Task.detached {
+            let result = proc.processSourceImage(image)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.isProcessingSource = false
+                if let result {
+                    self.overlayImage = result.overlay
+                    self.sourceAspectRatio = result.aspectRatio
+                    self.isActive = true
+                } else {
+                    self.showNoResultAlert = true
+                    self.isActive = false
+                }
+                self.showImageSelection = false
             }
-            self.showImageSelection = false
         }
-    }
-
-    /// Face detection and the halo mask are heavy; they leave the main actor.
-    @concurrent
-    nonisolated private static func processSource(_ image: UIImage, with processor: ImageProcessor) async -> ImageProcessingResult? {
-        processor.processSourceImage(image)
     }
 
     func clearSelection() {
@@ -173,22 +136,29 @@ final class PreviewViewModel {
     }
 
     func capture() {
-        guard let overlay = overlayImage, isCameraRunning else { return }
-        pipeline.requestCapture(CaptureContext(
+        guard let overlay = overlayImage else { return }
+        frameLock.lock()
+        let bufferSize = _bufferSize
+        _pendingCapture = CaptureContext(
             overlayImage: overlay,
             overlayRect: detectedRect,
             viewSize: viewSize,
             bufferSize: bufferSize,
+            isFrontPosition: isFrontPosition,
             sourceAspectRatio: sourceAspectRatio
-        ))
+        )
+        frameLock.unlock()
 
         showCaptureFlash = true
-        flashTask?.cancel()
-        flashTask = Task { [weak self] in
+        Task {
             try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled else { return }
-            self?.showCaptureFlash = false
+            showCaptureFlash = false
         }
+    }
+
+    func switchPosition() {
+        isFrontPosition.toggle()
+        captureService.switchPosition()
     }
 
     /// One shared mapping from pixel-buffer coordinates to screen points, so

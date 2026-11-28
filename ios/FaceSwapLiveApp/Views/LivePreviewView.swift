@@ -2,7 +2,6 @@ import SwiftUI
 import PhotosUI
 
 struct LivePreviewView: View {
-    @Environment(FaceTrackingController.self) private var faceTracking
     @State private var viewModel = PreviewViewModel()
 
     var body: some View {
@@ -55,15 +54,10 @@ struct LivePreviewView: View {
             Text("No face was found in the selected photo. Please try a different photo with a clear, front-facing face.")
         }
         .onAppear {
-            _ = faceTracking.beginPreviewCameraUse()
             viewModel.startCapture()
         }
         .onDisappear {
-            let hold = faceTracking.previewCameraHold
-            Task {
-                await viewModel.stopCaptureAndWait()
-                faceTracking.endPreviewCameraUse(hold: hold)
-            }
+            viewModel.stopCapture()
         }
     }
 
@@ -72,9 +66,10 @@ struct LivePreviewView: View {
             ZStack {
                 Color.black
 
-                MediaPreviewView(frame: viewModel.previewFrame) { rotation in
-                    viewModel.setRotation(rotation)
-                }
+                #if targetEnvironment(simulator)
+                simulatorPlaceholder
+                #else
+                MediaPreviewView(session: viewModel.captureService.session)
 
                 if let overlay = viewModel.overlayImage,
                    viewModel.isActive,
@@ -85,54 +80,11 @@ struct LivePreviewView: View {
                 if viewModel.showDebugOverlay, viewModel.detectedRect.width > 0 {
                     debugOverlayCanvas
                 }
-
-                cameraStateOverlay
+                #endif
             }
             .onAppear { viewModel.viewSize = geo.size }
             .onChange(of: geo.size) { _, size in viewModel.viewSize = size }
         }
-    }
-
-    /// What stands in for the picture while the camera is not delivering:
-    /// a spinner while it starts, and a plain explanation when it cannot run.
-    @ViewBuilder
-    private var cameraStateOverlay: some View {
-        switch viewModel.availability {
-        case .running:
-            EmptyView()
-        case .idle, .starting:
-            if viewModel.previewFrame == nil {
-                ProgressView()
-                    .tint(.white)
-                    .transition(.opacity)
-            }
-        case .permissionDenied:
-            CameraUnavailableView(
-                symbol: "video.slash.fill",
-                title: "Camera Access Is Off",
-                message: "Allow camera access in Settings to use the live preview.",
-                action: ("Open Settings", openSettings)
-            )
-        case .noCamera:
-            CameraUnavailableView(
-                symbol: "camera.metering.unknown",
-                title: "No Camera Found",
-                message: "This device has no camera available to the app.",
-                action: nil
-            )
-        case .failed(let reason):
-            CameraUnavailableView(
-                symbol: "exclamationmark.triangle.fill",
-                title: "Camera Unavailable",
-                message: reason,
-                action: ("Try Again", { viewModel.startCapture() })
-            )
-        }
-    }
-
-    private func openSettings() {
-        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-        UIApplication.shared.open(url)
     }
 
     private func overlayView(_ overlay: UIImage) -> some View {
@@ -165,6 +117,76 @@ struct LivePreviewView: View {
             }
         }
         .allowsHitTesting(false)
+    }
+
+    private var simulatorPlaceholder: some View {
+        VStack(spacing: 20) {
+            Spacer()
+
+            ZStack {
+                Circle()
+                    .fill(.white.opacity(0.06))
+                    .frame(width: 140, height: 140)
+
+                Circle()
+                    .fill(.white.opacity(0.04))
+                    .frame(width: 180, height: 180)
+
+                Image(systemName: "person.2.crop.square.stack.fill")
+                    .font(.system(size: 52))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .symbolEffect(.pulse.byLayer)
+            }
+
+            Text("Live Preview")
+                .font(.title.bold())
+                .foregroundStyle(.white)
+
+            Text("Install this app on your device\nvia the Rork App to use the camera.")
+                .font(.subheadline)
+                .foregroundStyle(.white.opacity(0.5))
+                .multilineTextAlignment(.center)
+
+            if let selectedImage = viewModel.selectedSourceImage {
+                VStack(spacing: 8) {
+                    Text("Selected Image")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .textCase(.uppercase)
+                        .tracking(0.5)
+
+                    Image(uiImage: selectedImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 88, height: 88)
+                        .clipShape(Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.2), lineWidth: 2))
+                }
+                .padding(.top, 8)
+                .transition(.scale.combined(with: .opacity))
+            }
+
+            if let overlay = viewModel.overlayImage {
+                VStack(spacing: 8) {
+                    Text("Overlay Preview")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .textCase(.uppercase)
+                        .tracking(0.5)
+
+                    Image(uiImage: overlay)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 100, height: 120)
+                }
+                .padding(.top, 4)
+                .transition(.scale.combined(with: .opacity))
+            }
+
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .animation(.spring(duration: 0.4), value: viewModel.selectedSourceImage != nil)
     }
 
     private var topBar: some View {
@@ -256,8 +278,6 @@ struct LivePreviewView: View {
                 }
             }
             .buttonStyle(CaptureButtonStyle())
-            .disabled(!viewModel.isCameraRunning)
-            .opacity(viewModel.isCameraRunning ? 1 : 0.4)
             .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.showCaptureFlash)
 
             Spacer()
@@ -296,45 +316,5 @@ struct CaptureButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.88 : 1)
             .animation(.spring(duration: 0.15), value: configuration.isPressed)
-    }
-}
-
-/// A plain explanation for a camera that cannot run, with one way forward.
-private struct CameraUnavailableView: View {
-    let symbol: String
-    let title: String
-    let message: String
-    let action: (label: String, perform: () -> Void)?
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: symbol)
-                .font(.system(size: 44, weight: .medium))
-                .foregroundStyle(.white.opacity(0.7))
-                .frame(width: 96, height: 96)
-                .background(.white.opacity(0.06), in: Circle())
-
-            Text(title)
-                .font(.title3.bold())
-                .foregroundStyle(.white)
-
-            Text(message)
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.6))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-
-            if let action {
-                Button(action.label, action: action.perform)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 11)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .padding(.top, 4)
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .transition(.opacity)
     }
 }

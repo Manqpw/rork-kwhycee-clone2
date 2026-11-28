@@ -1,11 +1,12 @@
 {
   "apps": [
     {
-      "name": "Kwhycee",
+      "name": "Kwhyceev3",
       "path": "ios",
       "framework": "swift",
       "settings": {
-        "iosBundleId": "app.rork.face-livekwhycee"
+        "iosBundleId": "app.rork.kwhyceev3",
+        "displayName": "Face Swap Live App V3"
       }
     }
   ]

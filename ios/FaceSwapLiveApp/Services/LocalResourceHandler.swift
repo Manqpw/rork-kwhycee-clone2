@@ -1,37 +1,27 @@
 import WebKit
 import UIKit
 
-/// Serves the app's prepared media to the page over the `fslvideo` and
-/// `fslimage` schemes.
-///
-/// WebKit calls scheme handlers on the main actor, and every writer of this
-/// state (the browser view model) is main-actor too, so the state needs no
-/// lock. Only the expensive photo stamping leaves the main actor, and its
-/// result comes back here before anything is sent to the page.
-final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
-    var frontVideoFileURL: URL?
-    var backVideoFileURL: URL?
-    var frontVideoFileURL2: URL?
-    var backVideoFileURL2: URL?
-    var frontImageData: Data?
-    var backImageData: Data? {
-        didSet { invalidateBackTemplate() }
-    }
+nonisolated final class LocalResourceHandler: NSObject, WKURLSchemeHandler, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _frontVideoFileURL: URL?
+    private var _backVideoFileURL: URL?
+    private var _frontVideoFileURL2: URL?
+    private var _backVideoFileURL2: URL?
+    private var _frontImageData: Data?
+    private var _backImageData: Data?
 
     /// Source images for on-demand EXIF stamping (especially back native template).
     /// Index 0 = sequence media 1, index 1 = sequence media 2.
-    private var frontSourceImages: [UIImage?] = [nil, nil]
-    private var backSourceImages: [UIImage?] = [nil, nil]
-    var stampBackOnDemand: Bool = true {
-        didSet { invalidateBackTemplate() }
-    }
-    private var activeTasks: Set<ObjectIdentifier> = []
-    private var backTemplateCache: [Int: BackTemplateCache] = [:]
-    private var backTemplateGeneration: Int = 0
+    private var _frontSourceImages: [UIImage?] = [nil, nil]
+    private var _backSourceImages: [UIImage?] = [nil, nil]
+    private var _stampBackOnDemand: Bool = true
+    private var _activeTasks: Set<ObjectIdentifier> = []
+    private var _backTemplateCache: [Int: BackTemplateCache] = [:]
+    private var _backTemplateGeneration: Int = 0
     private let exifService = EXIFMetadataService()
 
     /// Cached native back-camera template JPEG for one sequence slot.
-    /// Invalidated by bumping `backTemplateGeneration` whenever back source state changes.
+    /// Invalidated by bumping `_backTemplateGeneration` whenever back source state changes.
     private struct BackTemplateCache {
         let generation: Int
         let data: Data
@@ -39,6 +29,26 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
 
     /// Upper bound for a single ranged read so a large video never loads fully into memory.
     private static let maxRangeChunkBytes: UInt64 = 4 * 1024 * 1024
+
+    var frontVideoFileURL: URL? {
+        get { lock.withLock { _frontVideoFileURL } }
+        set { lock.withLock { _frontVideoFileURL = newValue } }
+    }
+
+    var backVideoFileURL: URL? {
+        get { lock.withLock { _backVideoFileURL } }
+        set { lock.withLock { _backVideoFileURL = newValue } }
+    }
+
+    var frontVideoFileURL2: URL? {
+        get { lock.withLock { _frontVideoFileURL2 } }
+        set { lock.withLock { _frontVideoFileURL2 = newValue } }
+    }
+
+    var backVideoFileURL2: URL? {
+        get { lock.withLock { _backVideoFileURL2 } }
+        set { lock.withLock { _backVideoFileURL2 = newValue } }
+    }
 
     var videoFileURL: URL? {
         get { frontVideoFileURL ?? backVideoFileURL }
@@ -48,39 +58,73 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
         }
     }
 
+    var frontImageData: Data? {
+        get { lock.withLock { _frontImageData } }
+        set { lock.withLock { _frontImageData = newValue } }
+    }
+
+    var backImageData: Data? {
+        get { lock.withLock { _backImageData } }
+        set {
+            lock.withLock {
+                _backImageData = newValue
+                invalidateBackTemplateLocked()
+            }
+        }
+    }
+
     var frontSourceImage: UIImage? {
-        get { frontSourceImages[0] }
-        set { frontSourceImages[0] = newValue }
+        get { lock.withLock { _frontSourceImages[0] } }
+        set { lock.withLock { _frontSourceImages[0] = newValue } }
     }
 
     var backSourceImage: UIImage? {
-        get { backSourceImages[0] }
+        get { lock.withLock { _backSourceImages[0] } }
         set {
-            backSourceImages[0] = newValue
-            invalidateBackTemplate()
+            lock.withLock {
+                _backSourceImages[0] = newValue
+                invalidateBackTemplateLocked()
+            }
         }
     }
 
     func setFrontSourceImage(_ image: UIImage?, slot: Int) {
-        frontSourceImages[max(0, min(1, slot))] = image
+        let idx = max(0, min(1, slot))
+        lock.withLock { _frontSourceImages[idx] = image }
     }
 
     func setBackSourceImage(_ image: UIImage?, slot: Int) {
-        backSourceImages[max(0, min(1, slot))] = image
-        invalidateBackTemplate()
+        let idx = max(0, min(1, slot))
+        lock.withLock {
+            _backSourceImages[idx] = image
+            invalidateBackTemplateLocked()
+        }
     }
 
     func clearAllSourceImages() {
-        frontSourceImages = [nil, nil]
-        backSourceImages = [nil, nil]
-        frontImageData = nil
-        backImageData = nil
-        invalidateBackTemplate()
+        lock.withLock {
+            _frontSourceImages = [nil, nil]
+            _backSourceImages = [nil, nil]
+            _frontImageData = nil
+            _backImageData = nil
+            invalidateBackTemplateLocked()
+        }
     }
 
-    private func invalidateBackTemplate() {
-        backTemplateCache.removeAll()
-        backTemplateGeneration &+= 1
+    var stampBackOnDemand: Bool {
+        get { lock.withLock { _stampBackOnDemand } }
+        set {
+            lock.withLock {
+                _stampBackOnDemand = newValue
+                invalidateBackTemplateLocked()
+            }
+        }
+    }
+
+    /// Must be called while `lock` is held.
+    private func invalidateBackTemplateLocked() {
+        _backTemplateCache.removeAll()
+        _backTemplateGeneration &+= 1
     }
 
     func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
@@ -225,16 +269,13 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
                 end = start + length - 1
             }
 
-            let data: Data
-            do {
-                let handle = try FileHandle(forReadingFrom: fileURL)
-                defer { try? handle.close() }
-                try handle.seek(toOffset: start)
-                data = try autoreleasepool { try handle.read(upToCount: Int(length)) ?? Data() }
-            } catch {
+            guard let handle = try? FileHandle(forReadingFrom: fileURL) else {
                 fail(urlSchemeTask, URLError(.cannotOpenFile))
                 return
             }
+            handle.seek(toFileOffset: start)
+            let data = autoreleasepool { handle.readData(ofLength: Int(length)) }
+            try? handle.close()
 
             var headers = corsHeaders()
             headers["Content-Type"] = mime
@@ -282,8 +323,8 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
         var remaining = fileSize
         while remaining > 0 {
             let chunkSize = Int(min(remaining, Self.maxRangeChunkBytes))
-            guard let chunk = try? autoreleasepool(invoking: { try handle.read(upToCount: chunkSize) }),
-                  !chunk.isEmpty else { break }
+            let chunk = autoreleasepool { handle.readData(ofLength: chunkSize) }
+            if chunk.isEmpty { break }
             guard send(urlSchemeTask, data: chunk) else { return }
             remaining -= UInt64(chunk.count)
         }
@@ -300,16 +341,16 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
     // after it was stopped, so every reply is gated on the task still being live.
 
     private func markStarted(_ task: any WKURLSchemeTask) {
-        activeTasks.insert(ObjectIdentifier(task as AnyObject))
+        lock.withLock { _activeTasks.insert(ObjectIdentifier(task as AnyObject)) }
     }
 
     private func isRunning(_ task: any WKURLSchemeTask) -> Bool {
-        activeTasks.contains(ObjectIdentifier(task as AnyObject))
+        lock.withLock { _activeTasks.contains(ObjectIdentifier(task as AnyObject)) }
     }
 
-    /// Retires the task. Returns `false` when it was already stopped or completed.
+    /// Atomically retires the task. Returns `false` when it was already stopped or completed.
     private func claimCompletion(_ task: any WKURLSchemeTask) -> Bool {
-        activeTasks.remove(ObjectIdentifier(task as AnyObject)) != nil
+        lock.withLock { _activeTasks.remove(ObjectIdentifier(task as AnyObject)) != nil }
     }
 
     @discardableResult
@@ -357,8 +398,6 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
         complete(task, response: response, data: Data())
     }
 
-    // MARK: - Images
-
     private func handleImageRequest(urlSchemeTask: any WKURLSchemeTask, requestURL: URL, method: String) {
         if method == "OPTIONS" {
             guard let response = HTTPURLResponse(
@@ -379,46 +418,39 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
         let isFront = path.contains("front")
         let slot = slotIndex(from: requestURL)
 
-        // Stamping a native-size photo is real work, so it happens off the main
-        // actor and the reply waits for it. The task may be stopped meanwhile;
-        // the lifecycle guards below make that harmless.
-        Task {
-            var data: Data?
-            if isBack || (!isFront && hasBackSource(slot: slot)) {
-                data = await buildBackImageDataOnDemand(slot: slot)
-                if data == nil { data = backImageData ?? frontImageData }
-            } else if isFront {
-                data = frontImageData
-                if data == nil { data = await buildFrontImageDataFallback(slot: slot) }
-                if data == nil { data = backImageData }
-            } else {
-                data = frontImageData ?? backImageData
-                if data == nil { data = await buildBackImageDataOnDemand(slot: slot) }
-            }
-
-            guard isRunning(urlSchemeTask) else { return }
-            guard let data else {
-                fail(urlSchemeTask, URLError(.fileDoesNotExist))
-                return
-            }
-
-            var headers = corsHeaders()
-            headers["Content-Type"] = "image/jpeg"
-            headers["Content-Length"] = "\(data.count)"
-            headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
-            headers["Pragma"] = "no-cache"
-
-            guard let response = HTTPURLResponse(
-                url: requestURL,
-                statusCode: 200,
-                httpVersion: "HTTP/1.1",
-                headerFields: headers
-            ) else {
-                fail(urlSchemeTask, URLError(.unknown))
-                return
-            }
-            complete(urlSchemeTask, response: response, data: data)
+        let data: Data?
+        if isBack || (!isFront && hasBackSource(slot: slot)) {
+            data = buildBackImageDataOnDemand(slot: slot) ?? backImageData ?? frontImageData
+        } else if isFront {
+            data = frontImageData ?? buildFrontImageDataFallback(slot: slot) ?? backImageData
+        } else {
+            data = frontImageData ?? backImageData ?? buildBackImageDataOnDemand(slot: slot)
         }
+
+        guard let data else {
+            fail(urlSchemeTask, URLError(.fileDoesNotExist))
+            return
+        }
+
+        var headers = corsHeaders()
+        headers["Content-Type"] = "image/jpeg"
+        headers["Content-Length"] = "\(data.count)"
+        headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        headers["Pragma"] = "no-cache"
+
+        guard let response = HTTPURLResponse(
+            url: requestURL,
+            statusCode: 200,
+            httpVersion: "HTTP/1.1",
+            headerFields: headers
+        ) else {
+            urlSchemeTask.didFailWithError(URLError(.unknown))
+            return
+        }
+
+        urlSchemeTask.didReceive(response)
+        urlSchemeTask.didReceive(data)
+        urlSchemeTask.didFinish()
     }
 
     private func slotIndex(from url: URL) -> Int {
@@ -432,52 +464,55 @@ final class LocalResourceHandler: NSObject, WKURLSchemeHandler {
     }
 
     private func hasBackSource(slot: Int) -> Bool {
-        backSourceImages[slot] != nil || backSourceImages[0] != nil || backImageData != nil
+        lock.withLock {
+            _backSourceImages[slot] != nil || _backSourceImages[0] != nil || _backImageData != nil
+        }
     }
 
     /// Serves the back-camera JPEG with capture timestamps taken at the request moment.
     ///
     /// The native sensor-size template is rendered once per source image and cached; later
     /// requests only rewrite the timestamp tags, which keeps each capture cheap in memory.
-    private func buildBackImageDataOnDemand(slot: Int) async -> Data? {
+    private func buildBackImageDataOnDemand(slot: Int) -> Data? {
         let idx = max(0, min(1, slot))
-        let source = backSourceImages[idx] ?? backSourceImages[0] ?? backImageData.flatMap { UIImage(data: $0) }
+        let source: UIImage?
+        let stamp: Bool
+        let generation: Int
+        let cached: BackTemplateCache?
+
+        lock.lock()
+        source = _backSourceImages[idx] ?? _backSourceImages[0] ?? (_backImageData.flatMap { UIImage(data: $0) })
+        stamp = _stampBackOnDemand
+        generation = _backTemplateGeneration
+        cached = _backTemplateCache[idx]
+        lock.unlock()
+
         guard let source else { return nil }
-        guard stampBackOnDemand else { return backImageData }
-
-        let generation = backTemplateGeneration
-        let exif = exifService
-
-        if let cached = backTemplateCache[idx], cached.generation == generation {
-            let template = cached.data
-            return await Self.restampTimestamps(in: template, exif: exif) ?? template
+        guard stamp else {
+            return lock.withLock { _backImageData }
         }
 
-        guard let built = await Self.renderBackTemplate(from: source, exif: exif) else { return nil }
-        if backTemplateGeneration == generation {
-            backTemplateCache[idx] = BackTemplateCache(generation: generation, data: built)
+        if let cached, cached.generation == generation {
+            return exifService.restampCaptureTimestamps(in: cached.data, capturedAt: Date()) ?? cached.data
+        }
+
+        let built = autoreleasepool {
+            exifService.nativeBackCameraJPEG(from: source, capturedAt: Date())
+        }
+        guard let built else { return nil }
+
+        lock.withLock {
+            if _backTemplateGeneration == generation {
+                _backTemplateCache[idx] = BackTemplateCache(generation: generation, data: built)
+            }
         }
         return built
     }
 
-    private func buildFrontImageDataFallback(slot: Int) async -> Data? {
-        guard let source = frontSourceImages[slot] ?? frontSourceImages[0] else { return nil }
-        return await Self.stampFront(source, exif: exifService)
-    }
-
-    @concurrent
-    nonisolated private static func renderBackTemplate(from source: UIImage, exif: EXIFMetadataService) async -> Data? {
-        autoreleasepool { exif.nativeBackCameraJPEG(from: source, capturedAt: Date()) }
-    }
-
-    @concurrent
-    nonisolated private static func restampTimestamps(in template: Data, exif: EXIFMetadataService) async -> Data? {
-        autoreleasepool { exif.restampCaptureTimestamps(in: template, capturedAt: Date()) }
-    }
-
-    @concurrent
-    nonisolated private static func stampFront(_ source: UIImage, exif: EXIFMetadataService) async -> Data? {
-        autoreleasepool { exif.jpegDataWithEXIF(image: source, camera: nil, hardware: nil, capturedAt: Date()) }
+    private func buildFrontImageDataFallback(slot: Int) -> Data? {
+        let source = lock.withLock { _frontSourceImages[slot] ?? _frontSourceImages[0] }
+        guard let source else { return nil }
+        return exifService.jpegDataWithEXIF(image: source, camera: nil, hardware: nil, capturedAt: Date())
     }
 
     private func mimeType(for url: URL) -> String {

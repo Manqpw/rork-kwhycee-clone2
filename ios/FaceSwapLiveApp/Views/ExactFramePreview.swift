@@ -246,17 +246,16 @@ struct ExactFramePreview: View {
             workingSource = key
             return
         }
-        // Resampling a large still is heavy; it runs on the concurrent pool
-        // as part of this view's own `.task`, so leaving the view cancels it.
-        let reduced = await Self.reduce(image, longSide: 1800)
+        let reduced = await Task.detached(priority: .userInitiated) {
+            ExactFramePreview.reduce(image, longSide: 1800)
+        }.value
         if !Task.isCancelled {
             working = reduced
             workingSource = key
         }
     }
 
-    @concurrent
-    nonisolated private static func reduce(_ image: UIImage, longSide: CGFloat) async -> UIImage {
+    nonisolated private static func reduce(_ image: UIImage, longSide: CGFloat) -> UIImage {
         let size = image.size
         let longest = max(size.width, size.height) * image.scale
         guard longest > 0 else { return image }
