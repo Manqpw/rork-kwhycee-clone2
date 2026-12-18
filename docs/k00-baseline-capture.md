@@ -1,54 +1,81 @@
-# K-00 — Stock Safari baseline capture (iPhone 17)
+# What you do now — K-00 baseline (iPhone 17)
 
-**Goal:** commit `baseline-ios27.3-iphone17.json` captured in **stock Safari** on the same iPhone 17 (`iPhone18,3`). Every fingerprint ticket (K-50…K-56) must derive values from this file — never from memory or from the Kwhycee app.
+Do these steps in order. When finished, send the JSON back in this chat (or commit it under `baselines/`).
 
-## Rules
+---
 
-1. Use **Safari only** (not Chrome, Firefox, Edge, or the Kwhycee in-app browser).
-2. The page must be served over **HTTPS** (`getUserMedia` needs a secure context). `file://` will not work for camera.
-3. Hold the phone **upright (portrait)** for the whole run.
-4. Do not capture inside FaceSwapLiveApp — that page is already shimmed.
+## Before you start
 
-## Fastest path (probe already in this repo)
+- Use the **iPhone 17** (`iPhone18,3`) that matches the debug bundles.
+- Use **Safari only** (not Chrome, not the Kwhycee app).
+- Camera needs **HTTPS**. Confirm the **safari-baseline** publish in Grok Build (Publish on this agent chat). Choose **public** so the phone can open it without Cursor sign-in. Accept publishing terms if asked.
+- Hold the phone **upright (portrait)** the whole time.
 
-1. Open the published **K-00 baseline probe** URL in Safari on the iPhone 17  
-   (or open `baseline-probe/index.html` from any HTTPS host after this PR lands).
-2. Confirm the green pill: `Safari · secure context · ready`.
-3. Leave the constraint on `{"video": true} only`.
-4. Tap **Run full capture** → Allow Camera (and Mic if the audio option is used).
-5. Tap **Share…** or **Copy JSON**.
-6. AirDrop / Messages the JSON to your Mac.
-7. Save as `ios/baselines/baseline-ios27.3-iphone17.json` (or repo root `baselines/…`) and commit.
+---
 
-## What the probe records
+## Capture (5 minutes)
 
-| Field | Why |
+1. On the iPhone, open the published probe URL in **Safari**.
+2. Confirm the green pill: `Safari · secure context · ready`.  
+   If it says wrong browser or not secure — stop; fix that first.
+3. Leave the dropdown on **`{"video": true} only`**.
+4. Tap **Run full capture**.
+5. Tap **Allow** on the camera prompt (and mic only if you switched to the audio+video option — default does not need mic).
+6. Wait until status says **Capture OK** (it will briefly open each camera).
+7. Tap **Share…** (preferred) or **Copy JSON**.
+8. AirDrop / Messages the file or paste to your Mac.
+9. Rename to exactly:  
+   `baseline-ios27.3-iphone17.json`
+
+### Quick sanity check before you send it
+
+Open the JSON and confirm:
+
+- `"browser": { "isSafari": true }`
+- `"secureContext": true`
+- `gum.primary.error` is `null`
+- `device.userAgent` is a long Safari string (contains `Version/` and `Mobile/`)
+- `gum.perDeviceExact` has multiple camera entries
+- `derived.primarySettingsKeys` is a non-empty array
+
+If any of those fail, re-run in Safari over HTTPS.
+
+---
+
+## Send it back
+
+Any one of these:
+
+- Paste the JSON into this chat, or  
+- Attach / AirDrop the file and say “baseline ready”, or  
+- Drop it in the repo as `baselines/baseline-ios27.3-iphone17.json` on a PR
+
+Optional but useful for K-53: open the **same** HTML from a second HTTPS origin (e.g. CodePen), run again, send as `baseline-ios27.3-iphone17-origin-b.json`.
+
+---
+
+## What I will do once I have it
+
+1. Commit the file and mark **K-00 done**.  
+2. Diff stock vs app for UA, `hardwareConcurrency`, getSettings keys, default facing, landscape dims.  
+3. Start Sprint 1 only: **K-36 → K-12 → K-31 → K-30 → K-10** (plist, Local Network, sync permission, CameraArbiter, open gate).  
+4. **Not** start fingerprint/injection until the gate + bridge + ownedBoxes path works.
+
+Full ticket register: [`docs/KESTREL-PLAN.md`](./KESTREL-PLAN.md).
+
+---
+
+## Probe fields → tickets
+
+| Field in JSON | Unlocks |
 |---|---|
-| `device.userAgent` | K-50 — must be byte-identical in the app |
-| `device.hardwareConcurrency` | K-56 — resolve 4 vs 6 |
-| `screen` + `window.devicePixelRatio` | Lock display facts |
-| `intl.timeZone` / `languages` | Locale surface |
-| `webgl` vendor/renderer | WebGL fingerprint |
-| `enumeratePrePermission` / `Post` | Labels empty before grant |
-| `gum.primary` with `{video:true}` | K-32 — which camera Safari picks by default |
-| `gum.facingUser` / `facingEnvironment` | Front/back settings + key sets |
-| `settingsKeys` | K-51 — Safari key set (no Chromium-only keys) |
-| `settings.width/height` | K-52 — expect landscape (width ≥ height) |
-
-## Second-origin pass (K-53)
-
-Re-open the same probe on a **different origin** (e.g. published app URL vs a CodePen mirror). Compare `deviceId` / `groupId` for the same physical camera:
-
-- Same origin, two visits → IDs **stable**
-- Different origins → IDs **different** (Safari salts)
-
-Save the second file as `baseline-ios27.3-iphone17-origin-b.json`.
-
-## Acceptance (K-00)
-
-- [ ] File exists in the repo
-- [ ] `browser.isSafari === true`
-- [ ] `secureContext === true`
-- [ ] `gum.primary.error` is null
-- [ ] At least one video track with non-empty `settingsKeys`
-- [ ] Filename / path referenced by fingerprint tickets and VersionTruthTests rewrite notes
+| `device.userAgent` | K-50 |
+| `device.hardwareConcurrency` | K-56 |
+| `screen` + `window.devicePixelRatio` | display lock |
+| `intl.timeZone` / `device.languages` | locale |
+| `webgl` | fingerprint |
+| `enumeratePrePermission` / `Post` | device list |
+| `gum.primary` `{video:true}` | K-32 default camera |
+| `settingsKeys` / dims | K-51, K-52 |
+| `gum.perDeviceExact` | every device settings/capabilities |
+| second-origin file | K-53 |

@@ -236,6 +236,36 @@
     if (envProbe.stream) envProbe.stream.getTracks().forEach(t => t.stop());
     delete envProbe.stream;
 
+    // Open every videoinput by deviceId.exact (K-00: settings/capabilities for every device).
+    const postList = Array.isArray(primary.devicesAfter) ? primary.devicesAfter : [];
+    const videoInputs = postList.filter(d => d.kind === 'videoinput' && d.deviceId);
+    const perDevice = [];
+    for (let i = 0; i < videoInputs.length; i++) {
+      const d = videoInputs[i];
+      setStatus(`Probing device ${i + 1}/${videoInputs.length}: ${d.label || d.deviceId.slice(0, 8)}…`);
+      const started = performance.now();
+      let stream = null;
+      let error = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: d.deviceId } },
+        });
+      } catch (e) {
+        error = { name: e.name, message: e.message };
+      }
+      const durationMs = Math.round(performance.now() - started);
+      const tracks = stream ? stream.getTracks().map(trackInfo) : [];
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      perDevice.push({
+        deviceId: d.deviceId,
+        groupId: d.groupId,
+        label: d.label,
+        durationMs,
+        error,
+        tracks,
+      });
+    }
+
     const safari = isSafari();
     const payload = {
       schema: 'k00-stock-safari-baseline/v1',
@@ -292,11 +322,29 @@
         primary: (() => { const p = { ...primary }; delete p.stream; return p; })(),
         facingUser: userProbe,
         facingEnvironment: envProbe,
+        perDeviceExact: perDevice,
+      },
+      derived: {
+        primaryDefaultFacingMode: (() => {
+          const t = (primary.tracks || []).find(x => x.kind === 'video');
+          return t && t.settings ? t.settings.facingMode || null : null;
+        })(),
+        primarySettingsKeys: (() => {
+          const t = (primary.tracks || []).find(x => x.kind === 'video');
+          return t ? t.settingsKeys || [] : [];
+        })(),
+        primaryWidthHeight: (() => {
+          const t = (primary.tracks || []).find(x => x.kind === 'video');
+          if (!t || !t.settings) return null;
+          return { width: t.settings.width, height: t.settings.height };
+        })(),
+        videoInputCount: videoInputs.length,
       },
       notes: {
         purpose: 'K-00 stock Safari baseline for iPhone 17. All injected fingerprint values must derive from this file.',
         holdPhone: 'portrait upright during capture',
         secondOrigin: 'Re-run on a different origin to compare deviceId/groupId salting (K-53).',
+        ticketsUnlocked: ['K-32', 'K-50', 'K-51', 'K-52', 'K-53', 'K-56'],
       },
     };
 
