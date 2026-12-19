@@ -1,61 +1,70 @@
-# K-00 measured findings (partial paste)
+# K-00 measured findings
 
-Source: stock Safari capture from `https://safari-baseline.apps.grok.bot` at `2026-12-18T15:46:00.318Z` (2026-12-19 02:46 AEDT).
+**Canonical file:** `baselines/baseline-ios27.3-iphone17.json`  
+Captured in stock Safari at `2026-12-19T01:47:52.662Z` (2026-12-19 12:47 AEDT) from `https://safari-baseline.apps.grok.bot`.
 
-**Status:** incomplete. Chat paste ended mid-token inside `gum.perDeviceExact[0].tracks[0].capabilities.deviceId`. Do **not** treat this as the committed baseline until the full JSON is received and saved as `baselines/baseline-ios27.3-iphone17.json`.
+K-00 acceptance: file committed; `isSafari` true; secure context; primary `getUserMedia` succeeded; five cameras probed by `deviceId.exact`.
 
-The findings below use only fields that arrived intact.
+A first paste (`2026-12-18T15:46:00.318Z`) was truncated. Its intact fields match this file except `groupId` values and `window.innerHeight`. `deviceId` values were identical across the two visits to the same origin.
 
-## Capture authenticity
+## Authenticity
 
 | Check | Result |
 |---|---|
-| `browser.isSafari` | true |
-| `secureContext` | true |
-| `origin` | safari-baseline.apps.grok.bot |
-| `gum.primary.error` | null |
-| Pre-permission enumerate | empty labels/ids (Safari behaviour) |
-| Post-permission video list | 5 named cameras |
+| Safari / secure | true / true |
+| Primary error | null (1087 ms) |
+| facing user / environment | both succeeded |
+| perDeviceExact | 5/5, no errors |
+| Pre-permission enumerate | empty ids and labels |
 
-## Measured stock (this phone)
+## Locked stock values (this phone)
 
-| Property | Measured | Super-plan / bundle assumption |
-|---|---|---|
-| User-Agent | `CPU iPhone OS 18_7` + `Version/27.3` | Plan RC-18 claimed stock would be `OS 27_3` + `Version/27.0` — **false on this phone** |
-| `hardwareConcurrency` | **4** | App profile / tests lock **6**. RC-24: keep stock **4** |
-| `deviceMemory` | `null` | matches |
-| `maxTouchPoints` | 5 | matches |
-| `navigator.vendor` | Apple Computer, Inc. | matches |
-| Language | `en-US` / `["en-US"]` | App lock is `en-AU` — **mismatch vs this Safari** |
-| Timezone | `Australia/Melbourne` | matches |
-| `screen` | **414×896** | Plan / DeviceAuditProfile lock **402×874** — **mismatch** |
-| `window.innerWidth` | **402** | closer to iPhone 17 CSS width; still not a 402×874 screen report |
-| DPR | 3 | matches |
-| WebGL | Apple Inc. / Apple GPU / WebGL 2.0 / GLSL ES 3.00 | matches |
-| `{video:true}` default | **Front Ultra Wide Camera**, `facingMode: user`, 640×480 @ 30 | RC-10 assumed back on selfie flows; **stock default is front** |
-| `facingMode: user` settings | **480×640**, aspect 0.75 | RC-20 / K-52 “never width < height” — **false** |
-| `facingMode: environment` | Back Dual Wide, 640×480, torch in settings | environment stays landscape default |
-| `getSettings` keys (front) | aspectRatio, backgroundBlur, deviceId, facingMode, frameRate, groupId, height, powerEfficient, whiteBalanceMode, width, zoom | RC-19 / K-51 said Safari never emits blur/power/WB/zoom — **false**. App’s 11-key builder **matches** |
-| Extra env keys | `torch: false` on rear settings | K-51 must keep torch on environment |
-| `deviceId` format | 40 uppercase hex | K-53 sketch said 64 hex — **use 40** |
-| Audio after video-only grant | audioinput still empty id/label | Safari does not reveal mic until audio permission |
-| Camera labels | Front Ultra Wide, Back Dual Wide, Back Ultra Wide, Back Camera, Front Camera | 5 videoinputs |
+| Property | Value |
+|---|---|
+| User-Agent | `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1` |
+| platform / vendor | `iPhone` / `Apple Computer, Inc.` |
+| hardwareConcurrency | **4** |
+| deviceMemory | null |
+| maxTouchPoints | 5 |
+| language / languages | `en-US` / `["en-US"]` |
+| timeZone | `Australia/Melbourne` |
+| screen | **414×896**, colorDepth 24 |
+| window | inner 402×754, DPR 3 |
+| WebGL | Apple Inc. / Apple GPU / WebGL 2.0 / GLSL ES 3.00 |
+| `{video:true}` | Front Ultra Wide Camera, facingMode `user`, 640×480 @ 30 |
+| facingMode user | Front Ultra Wide, **480×640**, aspect 0.75 |
+| facingMode environment | Back Dual Wide Camera, 640×480, torch false |
+| Front getSettings keys | aspectRatio, backgroundBlur, deviceId, facingMode, frameRate, groupId, height, powerEfficient, whiteBalanceMode, width, zoom |
+| Rear getSettings keys | same plus `torch` |
+| deviceId / groupId | 40 uppercase hex |
+| Mic after video-only | audioinput still empty |
 
-## Ticket rewrites (do not implement until full file is committed)
+## Per-camera capabilities (exact open)
 
-- **K-50:** UA must stay byte-identical to this capture (`18_7` + `Version/27.3`). Do not “fix” to `OS 27_3`.
-- **K-51:** Safari key set is the 11 keys above (+ `torch` on rear). Do **not** strip Chromium-looking keys.
-- **K-52:** Report what stock reports. Portrait facing can be 480×640. Do not force landscape-only settings.
-- **K-32:** `{video:true}` on this phone opened **front**. Match that unless a later recapture disagrees.
-- **K-56:** `hardwareConcurrency` = **4**.
-- **K-53:** Salt Safari’s 40-hex ids; do not change length.
-- Display / language: do not keep 402×874 or `en-AU` unless a confirmed iPhone 17 recapture shows them. Ask which phone this was.
+| Label | facing | zoom min | focusDistance min | height max | torch | powerEfficient |
+|---|---|---|---|---|---|---|
+| Front Ultra Wide | user | 1 | 0.2 | 4032 | no | [false] |
+| Back Dual Wide | environment | **0.5** | 0.02 | 3024 | yes | [false, true] |
+| Back Ultra Wide | environment | 1 | 0.02 | 3024 | yes | [false, true] |
+| Back Camera | environment | 1 | 0.15 | 3024 | yes | [false, true] |
+| Front Camera | user | 1 | 0.2 | 3024 | no | [false, true] |
 
-## Still missing from the paste
+Only Back Dual Wide reports zoom min 0.5. Safari’s `getCapabilities().aspectRatio.max` is 4032 on every camera — match stock, do not “correct” it.
 
-- Remainder of `perDeviceExact` for all five cameras
-- `derived.*`
-- `notes.*`
-- Closing braces
+## Overturned plan claims
 
-Ask the user to Share/AirDrop the full JSON file.
+- **RC-18 / K-50:** Stock UA is `OS 18_7` + `Version/27.3`. Do not change it to `OS 27_3`.
+- **RC-19 / K-51:** Safari emits backgroundBlur, powerEfficient, whiteBalanceMode, zoom. Do not strip them. Rear also emits torch.
+- **RC-20 / K-52:** facingMode user reports width < height. Do not force landscape-only settings.
+- **RC-10 / K-32:** `{video:true}` opened the **front** camera on this phone.
+- **RC-24 / K-56:** concurrency is 4, not 6.
+- **K-53:** ids are 40 hex. Across two same-origin visits, `deviceId` stayed stable and `groupId` changed. Do not assume groupId is session-stable until a controlled recapture.
+
+## Still open
+
+- `screen` 414×896 vs plan lock 402×874. `window.innerWidth` is 402. Confirm this is the iPhone 17 from the debug bundles (Display Zoom / model).
+- Language is `en-US`; app currently locks `en-AU`.
+- Second-origin recapture still needed to prove K-53 salt.
+- Optional: audio+video grant so mic ids appear.
+
+Fingerprint tickets must read this JSON. Do not invent values.

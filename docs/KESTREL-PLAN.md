@@ -48,7 +48,7 @@ The three debug bundles failed **all five**. Native camera was served with the p
 | OS | iOS 27.3 |
 | Cameras | Wide 1.6, UW 2.2, Front TrueDepth + virtuals (~6 AV devices) |
 
-**K-00 partial paste (2026-12-19):** stock Safari on this phone **did** emit `CPU iPhone OS 18_7` + `Version/27.3`. RC-18’s claim that stock uses `OS 27_3` is **overturned**. Wait for the full JSON before rewriting other locks. See `docs/k00-measured-findings.md`.
+**K-00 committed:** `baselines/baseline-ios27.3-iphone17.json`. Stock UA is `CPU iPhone OS 18_7` + `Version/27.3` (RC-18 overturned). `hardwareConcurrency` 4. `{video:true}` opens Front Ultra Wide. See `docs/k00-measured-findings.md`.
 
 ---
 
