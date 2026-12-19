@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import WebKit
 
@@ -18,6 +19,9 @@ struct BrowserWebContainer: UIViewRepresentable {
         // per-site grants all live in and leave the one store.
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        config.websiteDataStore = .default()
+        config.limitsNavigationsToAppBoundDomains = false
+        config.preferences.isElementFullscreenEnabled = true
 
         config.setURLSchemeHandler(viewModel.schemeHandler, forURLScheme: "fslvideo")
         config.setURLSchemeHandler(viewModel.imageSchemeHandler, forURLScheme: "fslimage")
@@ -142,8 +146,24 @@ struct BrowserWebContainer: UIViewRepresentable {
             type: WKMediaCaptureType,
             decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void
         ) {
-            // Media off: the real camera gets the system's own question.
-            decisionHandler(.prompt)
+            // Media off: WebKit will open the real camera, so in-app sessions
+            // must release first. Media on: the shim answers and face tracking
+            // keeps the device. Either way the handler is invoked on this turn.
+            if viewModel?.isMediaActive != true {
+                CameraArbiter.shared.yieldToWebPage()
+            }
+            let answer = MediaCapturePermissionBroker.answer(
+                type: type,
+                camera: AVCaptureDevice.authorizationStatus(for: .video),
+                microphone: AVCaptureDevice.authorizationStatus(for: .audio)
+            )
+            if answer.requestCamera {
+                AVCaptureDevice.requestAccess(for: .video) { _ in }
+            }
+            if answer.requestMicrophone {
+                AVCaptureDevice.requestAccess(for: .audio) { _ in }
+            }
+            decisionHandler(MediaCapturePermissionBroker.wkDecision(answer.decision))
         }
 
         func webView(
@@ -281,6 +301,7 @@ struct BrowserWebContainer: UIViewRepresentable {
                 vm?.isLiveStreamActive = false
                 vm?.motionEasedLevel = 0
                 vm?.resetInjectSessionForNewDocument()
+                CameraArbiter.shared.releaseWebPage()
             }
         }
 

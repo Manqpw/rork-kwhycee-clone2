@@ -28,7 +28,7 @@ The three debug bundles failed **all five**. Native camera was served with the p
 |---|---|---|
 | A | K-00 | Commit JSON → rewrite VersionTruthTests UA locks from file |
 | B | K-36, K-12 | WKWebView + Local Network plist / recovery |
-| C | K-31, K-30, K-10, K-21 | Sync permission → CameraArbiter → open gate → kill quantised timers |
+| C | K-31, K-30, K-10, K-21 | Sync permission → CameraArbiter → open gate → kill quantised timers. **K-21 note:** the 1150–1480 ms handoff window is the shaped native-camera span locked by VersionTruthTests, not a fallback sleep. No 2.42 s fallback timer was found in V3; remeasure durationMs on device after Sprint 1. |
 | D | K-20, K-11, K-55, K-92 | Frame bridge + capture bank + resolution caps |
 | E | K-40…K-43, K-63 | Page injection + honest routes + canary |
 | F | K-50…K-57 | Fingerprint from **baseline file only** |

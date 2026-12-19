@@ -146,9 +146,14 @@ final class MotionMatchService: NSObject {
 
         // Reference pass: the real camera films while the sensor reads.
         let recorder = RefCameraRecorder()
+        guard CameraArbiter.shared.acquire(.testClip) else {
+            stage = .failed("The camera is held by another session.")
+            return
+        }
         do {
             try await recorder.start(position: newFacing == .back ? .back : .front)
         } catch {
+            CameraArbiter.shared.release(.testClip)
             stage = .failed("No real camera here — run this check on your phone.")
             return
         }
@@ -168,6 +173,7 @@ final class MotionMatchService: NSObject {
         pullGyro()
         refSamples = recorder.snapshotAndStop()
         refRecorder = nil
+        CameraArbiter.shared.release(.testClip)
 
         // Injected pass: the page measures its own delivered canvas.
         stage = .injStill(stillInt)

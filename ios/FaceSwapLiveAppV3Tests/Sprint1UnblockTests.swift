@@ -1,0 +1,82 @@
+import AVFoundation
+import Testing
+import WebKit
+@testable import FaceSwapLiveAppV3
+
+struct MediaCapturePermissionBrokerTests {
+    @Test func authorizedCameraGrantsWithoutPrompt() {
+        let answer = MediaCapturePermissionBroker.answer(
+            type: .camera,
+            camera: .authorized,
+            microphone: .notDetermined
+        )
+        #expect(answer.decision == .grant)
+        #expect(!answer.requestCamera)
+    }
+
+    @Test func deniedCameraDeniesImmediately() {
+        let answer = MediaCapturePermissionBroker.answer(
+            type: .camera,
+            camera: .denied,
+            microphone: .authorized
+        )
+        #expect(answer.decision == .deny)
+    }
+
+    @Test func undeterminedCameraPromptsAndRequestsAccess() {
+        let answer = MediaCapturePermissionBroker.answer(
+            type: .camera,
+            camera: .notDetermined,
+            microphone: .authorized
+        )
+        #expect(answer.decision == .prompt)
+        #expect(answer.requestCamera)
+        #expect(!answer.requestMicrophone)
+    }
+
+    @Test func cameraAndMicNeedsBothAuthorized() {
+        let answer = MediaCapturePermissionBroker.answer(
+            type: .cameraAndMicrophone,
+            camera: .authorized,
+            microphone: .notDetermined
+        )
+        #expect(answer.decision == .prompt)
+        #expect(answer.requestMicrophone)
+    }
+}
+
+@MainActor
+struct CameraArbiterTests {
+    @Test func higherPriorityPreemptsPreview() {
+        let arbiter = CameraArbiter()
+        var previewStopped = false
+        arbiter.registerStop(.preview) { previewStopped = true }
+        #expect(arbiter.acquire(.preview))
+        #expect(arbiter.acquire(.faceTracking))
+        #expect(previewStopped)
+        #expect(arbiter.owner == .faceTracking)
+    }
+
+    @Test func previewCannotStealFaceTracking() {
+        let arbiter = CameraArbiter()
+        #expect(arbiter.acquire(.faceTracking))
+        #expect(!arbiter.acquire(.preview))
+        #expect(arbiter.owner == .faceTracking)
+    }
+
+    @Test func yieldToWebPageStopsTheHolder() {
+        let arbiter = CameraArbiter()
+        var stopped = false
+        arbiter.registerStop(.preview) { stopped = true }
+        #expect(arbiter.acquire(.preview))
+        arbiter.yieldToWebPage()
+        #expect(stopped)
+        #expect(arbiter.owner == .webPage)
+    }
+}
+
+struct LivingStillsAvailabilityTests {
+    @Test func livingStillsAreAvailableAfterTheIPhone17Baseline() {
+        #expect(LivingStills.isAvailable)
+    }
+}

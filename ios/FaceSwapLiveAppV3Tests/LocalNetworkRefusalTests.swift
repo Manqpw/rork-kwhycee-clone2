@@ -8,5 +8,6 @@ struct LocalNetworkRefusalTests {
         #expect(LiveLinkListener.isAuthRefusal(.dns(-65555)))
         #expect(!LiveLinkListener.isAuthRefusal(.dns(-65570)))
         #expect(!LiveLinkListener.isAuthRefusal(.posix(.EADDRINUSE)))
+        #expect(LiveLinkListener.isLocalNetworkPolicyDenied(.dns(-65570)))
     }
 }

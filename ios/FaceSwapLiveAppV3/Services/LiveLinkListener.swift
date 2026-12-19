@@ -268,6 +268,10 @@ actor LiveLinkListener {
         }
     }
 
+    nonisolated static func isLocalNetworkPolicyDenied(_ error: NWError) -> Bool {
+        isPolicyDenied(error)
+    }
+
     private nonisolated static func isPolicyDenied(_ error: NWError) -> Bool {
         if case .dns(let code) = error, Int32(code) == -65570 {
             return true

@@ -93,6 +93,9 @@ struct ContentView: View {
         .accessibilityIdentifier(profileManager.hasActiveProfile && hasSelectedProfile ? "main-app" : "device-profiles")
         .onChange(of: scenePhase, initial: true) { _, phase in
             faceTracking.isForeground = phase == .active
+            if phase == .active {
+                faceTracking.reprobeLocalNetwork()
+            }
         }
         // When the engine probe lands, any web view opened in the first beat
         // of the app's life gets its header refreshed to the engine's own story.

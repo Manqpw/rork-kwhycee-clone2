@@ -408,6 +408,22 @@ final class FaceTrackingController {
         port = Self.sanitizedPort(storedPort) ?? LiveLinkFacePacket.defaultPort
         hasSeenGreenDotNote = defaults.bool(forKey: Self.greenDotNoteKey)
         hasSeenPillTip = defaults.bool(forKey: Self.pillTipKey)
+        CameraArbiter.shared.registerStop(.faceTracking) { [weak self] in
+            self?.stopSource()
+        }
+    }
+
+    /// Re-open the listener after the user returns from Settings so a Local
+    /// Network grant is picked up without a relaunch.
+    func reprobeLocalNetwork() {
+        guard mode == .secondPhone, isEnabled else { return }
+        if localNetworkPermission == .denied || localNetworkPermission == .unknown {
+            localNetworkPermission = .unknown
+        }
+        if isSourceRunning {
+            stopSource()
+        }
+        reconcile()
     }
 
     // MARK: - Calibration

@@ -47,6 +47,9 @@ final class PreviewViewModel {
         self.pipeline = pipeline
         self.frames = stream
         self.captureService = CaptureService(pipeline: pipeline)
+        CameraArbiter.shared.registerStop(.preview) { [weak self] in
+            self?.stopCapture()
+        }
     }
 
     var isCameraRunning: Bool { availability == .running }
@@ -61,6 +64,10 @@ final class PreviewViewModel {
             }
         }
         availability = .starting
+        guard CameraArbiter.shared.acquire(.preview) else {
+            availability = .failed("Another camera session is using the device.")
+            return
+        }
         runSession { service in await service.start() }
     }
 
@@ -75,6 +82,7 @@ final class PreviewViewModel {
         }
         availability = .idle
         previewFrame = nil
+        CameraArbiter.shared.release(.preview)
     }
 
     /// Stops the camera and waits until the session is down, so face tracking
@@ -87,6 +95,7 @@ final class PreviewViewModel {
         await captureService.stop()
         availability = .idle
         previewFrame = nil
+        CameraArbiter.shared.release(.preview)
     }
 
     func switchPosition() {
