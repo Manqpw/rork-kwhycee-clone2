@@ -1,0 +1,1016 @@
+{
+  "schema": "k00-stock-safari-baseline/v1",
+  "capturedAt": "2026-12-19T01:47:52.662Z",
+  "origin": "https://safari-baseline.apps.grok.bot",
+  "href": "https://safari-baseline.apps.grok.bot/",
+  "secureContext": true,
+  "browser": {
+    "isSafari": true,
+    "isCriOS": false,
+    "isFxiOS": false,
+    "isEdgiOS": false,
+    "ua": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1"
+  },
+  "device": {
+    "platform": "iPhone",
+    "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1",
+    "appVersion": "5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1",
+    "vendor": "Apple Computer, Inc.",
+    "language": "en-US",
+    "languages": [
+      "en-US"
+    ],
+    "hardwareConcurrency": 4,
+    "deviceMemory": null,
+    "maxTouchPoints": 5,
+    "cookieEnabled": true,
+    "webdriver": false,
+    "pdfViewerEnabled": true
+  },
+  "screen": {
+    "width": 414,
+    "height": 896,
+    "availWidth": 414,
+    "availHeight": 896,
+    "colorDepth": 24,
+    "pixelDepth": 24,
+    "orientation": {
+      "type": "portrait-primary",
+      "angle": 0
+    }
+  },
+  "window": {
+    "devicePixelRatio": 3,
+    "innerWidth": 402,
+    "innerHeight": 754,
+    "outerWidth": 402,
+    "outerHeight": 754,
+    "screenX": 0,
+    "screenY": 0
+  },
+  "intl": {
+    "timeZone": "Australia/Melbourne",
+    "locale": "en-US"
+  },
+  "webgl": {
+    "available": true,
+    "webgl2": true,
+    "vendor": "Apple Inc.",
+    "renderer": "Apple GPU",
+    "version": "WebGL 2.0",
+    "shadingLanguageVersion": "WebGL GLSL ES 3.00"
+  },
+  "mediaDevices": {
+    "supportedConstraints": {
+      "aspectRatio": true,
+      "backgroundBlur": true,
+      "deviceId": true,
+      "displaySurface": true,
+      "echoCancellation": true,
+      "facingMode": true,
+      "frameRate": true,
+      "groupId": true,
+      "height": true,
+      "powerEfficient": true,
+      "sampleRate": true,
+      "sampleSize": true,
+      "torch": true,
+      "volume": true,
+      "whiteBalanceMode": true,
+      "width": true,
+      "zoom": true
+    },
+    "enumeratePrePermission": [
+      {
+        "kind": "audioinput",
+        "deviceId": "",
+        "groupId": "",
+        "label": ""
+      },
+      {
+        "kind": "videoinput",
+        "deviceId": "",
+        "groupId": "",
+        "label": ""
+      }
+    ],
+    "enumeratePostPermission": [
+      {
+        "kind": "audioinput",
+        "deviceId": "",
+        "groupId": "",
+        "label": ""
+      },
+      {
+        "kind": "videoinput",
+        "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+        "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+        "label": "Front Ultra Wide Camera"
+      },
+      {
+        "kind": "videoinput",
+        "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+        "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+        "label": "Back Dual Wide Camera"
+      },
+      {
+        "kind": "videoinput",
+        "deviceId": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00",
+        "groupId": "CD35A7158DF658761F185DFE26A9E8F35B130617",
+        "label": "Back Ultra Wide Camera"
+      },
+      {
+        "kind": "videoinput",
+        "deviceId": "F80700F15BE2244BB3ECD32892815249A932FA3E",
+        "groupId": "E2B06698283D61E9488A36D694D893C353D50AA7",
+        "label": "Back Camera"
+      },
+      {
+        "kind": "videoinput",
+        "deviceId": "196916A30F620C2D2281B4B30E7730C18D79EA15",
+        "groupId": "48AC8BA152E2E77F797C6FF2CC5B75CAD3722EB8",
+        "label": "Front Camera"
+      }
+    ]
+  },
+  "gum": {
+    "primary": {
+      "mode": "bare",
+      "constraints": {
+        "video": true
+      },
+      "durationMs": 1087,
+      "error": null,
+      "tracks": [
+        {
+          "kind": "video",
+          "id": "3866936f-bf35-4d20-b263-4537743b355f",
+          "label": "Front Ultra Wide Camera",
+          "readyState": "live",
+          "muted": false,
+          "enabled": true,
+          "contentHint": null,
+          "settings": {
+            "aspectRatio": 1.3333333333333333,
+            "backgroundBlur": false,
+            "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+            "facingMode": "user",
+            "frameRate": 30,
+            "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+            "height": 480,
+            "powerEfficient": false,
+            "whiteBalanceMode": "continuous",
+            "width": 640,
+            "zoom": 1
+          },
+          "capabilities": {
+            "aspectRatio": {
+              "max": 4032,
+              "min": 0.000248015873015873
+            },
+            "backgroundBlur": [
+              false
+            ],
+            "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+            "facingMode": [
+              "user"
+            ],
+            "focusDistance": {
+              "min": 0.2
+            },
+            "frameRate": {
+              "max": 60,
+              "min": 1
+            },
+            "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+            "height": {
+              "max": 4032,
+              "min": 1
+            },
+            "powerEfficient": [
+              false
+            ],
+            "whiteBalanceMode": [
+              "manual",
+              "continuous"
+            ],
+            "width": {
+              "max": 4032,
+              "min": 1
+            },
+            "zoom": {
+              "max": 10,
+              "min": 1
+            }
+          },
+          "constraints": {},
+          "settingsKeys": [
+            "aspectRatio",
+            "backgroundBlur",
+            "deviceId",
+            "facingMode",
+            "frameRate",
+            "groupId",
+            "height",
+            "powerEfficient",
+            "whiteBalanceMode",
+            "width",
+            "zoom"
+          ]
+        }
+      ],
+      "devicesAfter": [
+        {
+          "kind": "audioinput",
+          "deviceId": "",
+          "groupId": "",
+          "label": ""
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+          "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+          "label": "Front Ultra Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+          "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+          "label": "Back Dual Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00",
+          "groupId": "CD35A7158DF658761F185DFE26A9E8F35B130617",
+          "label": "Back Ultra Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "F80700F15BE2244BB3ECD32892815249A932FA3E",
+          "groupId": "E2B06698283D61E9488A36D694D893C353D50AA7",
+          "label": "Back Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "196916A30F620C2D2281B4B30E7730C18D79EA15",
+          "groupId": "48AC8BA152E2E77F797C6FF2CC5B75CAD3722EB8",
+          "label": "Front Camera"
+        }
+      ]
+    },
+    "facingUser": {
+      "mode": "user",
+      "constraints": {
+        "video": {
+          "facingMode": "user"
+        }
+      },
+      "durationMs": 22,
+      "error": null,
+      "tracks": [
+        {
+          "kind": "video",
+          "id": "45cf9d6a-727d-48fd-b6ca-010fcadbc98b",
+          "label": "Front Ultra Wide Camera",
+          "readyState": "live",
+          "muted": false,
+          "enabled": true,
+          "contentHint": null,
+          "settings": {
+            "aspectRatio": 0.75,
+            "backgroundBlur": false,
+            "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+            "facingMode": "user",
+            "frameRate": 30,
+            "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+            "height": 640,
+            "powerEfficient": false,
+            "whiteBalanceMode": "continuous",
+            "width": 480,
+            "zoom": 1
+          },
+          "capabilities": {
+            "aspectRatio": {
+              "max": 4032,
+              "min": 0.000248015873015873
+            },
+            "backgroundBlur": [
+              false
+            ],
+            "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+            "facingMode": [
+              "user"
+            ],
+            "focusDistance": {
+              "min": 0.2
+            },
+            "frameRate": {
+              "max": 60,
+              "min": 1
+            },
+            "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+            "height": {
+              "max": 4032,
+              "min": 1
+            },
+            "powerEfficient": [
+              false
+            ],
+            "whiteBalanceMode": [
+              "manual",
+              "continuous"
+            ],
+            "width": {
+              "max": 4032,
+              "min": 1
+            },
+            "zoom": {
+              "max": 10,
+              "min": 1
+            }
+          },
+          "constraints": {
+            "facingMode": "user"
+          },
+          "settingsKeys": [
+            "aspectRatio",
+            "backgroundBlur",
+            "deviceId",
+            "facingMode",
+            "frameRate",
+            "groupId",
+            "height",
+            "powerEfficient",
+            "whiteBalanceMode",
+            "width",
+            "zoom"
+          ]
+        }
+      ],
+      "devicesAfter": [
+        {
+          "kind": "audioinput",
+          "deviceId": "",
+          "groupId": "",
+          "label": ""
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+          "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+          "label": "Front Ultra Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+          "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+          "label": "Back Dual Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00",
+          "groupId": "CD35A7158DF658761F185DFE26A9E8F35B130617",
+          "label": "Back Ultra Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "F80700F15BE2244BB3ECD32892815249A932FA3E",
+          "groupId": "E2B06698283D61E9488A36D694D893C353D50AA7",
+          "label": "Back Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "196916A30F620C2D2281B4B30E7730C18D79EA15",
+          "groupId": "48AC8BA152E2E77F797C6FF2CC5B75CAD3722EB8",
+          "label": "Front Camera"
+        }
+      ]
+    },
+    "facingEnvironment": {
+      "mode": "environment",
+      "constraints": {
+        "video": {
+          "facingMode": "environment"
+        }
+      },
+      "durationMs": 415,
+      "error": null,
+      "tracks": [
+        {
+          "kind": "video",
+          "id": "6cf6f869-a3d5-4955-b07a-4ee14b0e1f0c",
+          "label": "Back Dual Wide Camera",
+          "readyState": "live",
+          "muted": false,
+          "enabled": true,
+          "contentHint": null,
+          "settings": {
+            "aspectRatio": 1.3333333333333333,
+            "backgroundBlur": false,
+            "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+            "facingMode": "environment",
+            "frameRate": 30,
+            "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+            "height": 480,
+            "powerEfficient": false,
+            "torch": false,
+            "whiteBalanceMode": "continuous",
+            "width": 640,
+            "zoom": 1
+          },
+          "capabilities": {
+            "aspectRatio": {
+              "max": 4032,
+              "min": 0.00033068783068783067
+            },
+            "backgroundBlur": [
+              false
+            ],
+            "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+            "facingMode": [
+              "environment"
+            ],
+            "focusDistance": {
+              "min": 0.02
+            },
+            "frameRate": {
+              "max": 60,
+              "min": 1
+            },
+            "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+            "height": {
+              "max": 3024,
+              "min": 1
+            },
+            "powerEfficient": [
+              false,
+              true
+            ],
+            "torch": true,
+            "whiteBalanceMode": [
+              "manual",
+              "continuous"
+            ],
+            "width": {
+              "max": 4032,
+              "min": 1
+            },
+            "zoom": {
+              "max": 10,
+              "min": 0.5
+            }
+          },
+          "constraints": {
+            "facingMode": "environment"
+          },
+          "settingsKeys": [
+            "aspectRatio",
+            "backgroundBlur",
+            "deviceId",
+            "facingMode",
+            "frameRate",
+            "groupId",
+            "height",
+            "powerEfficient",
+            "torch",
+            "whiteBalanceMode",
+            "width",
+            "zoom"
+          ]
+        }
+      ],
+      "devicesAfter": [
+        {
+          "kind": "audioinput",
+          "deviceId": "",
+          "groupId": "",
+          "label": ""
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+          "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+          "label": "Front Ultra Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+          "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+          "label": "Back Dual Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00",
+          "groupId": "CD35A7158DF658761F185DFE26A9E8F35B130617",
+          "label": "Back Ultra Wide Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "F80700F15BE2244BB3ECD32892815249A932FA3E",
+          "groupId": "E2B06698283D61E9488A36D694D893C353D50AA7",
+          "label": "Back Camera"
+        },
+        {
+          "kind": "videoinput",
+          "deviceId": "196916A30F620C2D2281B4B30E7730C18D79EA15",
+          "groupId": "48AC8BA152E2E77F797C6FF2CC5B75CAD3722EB8",
+          "label": "Front Camera"
+        }
+      ]
+    },
+    "perDeviceExact": [
+      {
+        "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+        "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+        "label": "Front Ultra Wide Camera",
+        "durationMs": 447,
+        "error": null,
+        "tracks": [
+          {
+            "kind": "video",
+            "id": "571a7ec3-5d4b-4b1f-9e1e-8876ba6f181f",
+            "label": "Front Ultra Wide Camera",
+            "readyState": "live",
+            "muted": false,
+            "enabled": true,
+            "contentHint": null,
+            "settings": {
+              "aspectRatio": 1.3333333333333333,
+              "backgroundBlur": false,
+              "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+              "facingMode": "user",
+              "frameRate": 30,
+              "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+              "height": 480,
+              "powerEfficient": false,
+              "whiteBalanceMode": "continuous",
+              "width": 640,
+              "zoom": 1
+            },
+            "capabilities": {
+              "aspectRatio": {
+                "max": 4032,
+                "min": 0.000248015873015873
+              },
+              "backgroundBlur": [
+                false
+              ],
+              "deviceId": "983A3DF5BAD9E4751C9006AA76FF511619C4E682",
+              "facingMode": [
+                "user"
+              ],
+              "focusDistance": {
+                "min": 0.2
+              },
+              "frameRate": {
+                "max": 60,
+                "min": 1
+              },
+              "groupId": "91B6F67835F4171F7B55404777B1D2DCC1A19252",
+              "height": {
+                "max": 4032,
+                "min": 1
+              },
+              "powerEfficient": [
+                false
+              ],
+              "whiteBalanceMode": [
+                "manual",
+                "continuous"
+              ],
+              "width": {
+                "max": 4032,
+                "min": 1
+              },
+              "zoom": {
+                "max": 10,
+                "min": 1
+              }
+            },
+            "constraints": {
+              "deviceId": {
+                "exact": "983A3DF5BAD9E4751C9006AA76FF511619C4E682"
+              }
+            },
+            "settingsKeys": [
+              "aspectRatio",
+              "backgroundBlur",
+              "deviceId",
+              "facingMode",
+              "frameRate",
+              "groupId",
+              "height",
+              "powerEfficient",
+              "whiteBalanceMode",
+              "width",
+              "zoom"
+            ]
+          }
+        ]
+      },
+      {
+        "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+        "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+        "label": "Back Dual Wide Camera",
+        "durationMs": 513,
+        "error": null,
+        "tracks": [
+          {
+            "kind": "video",
+            "id": "02e52f3b-6eab-4150-9417-a010679223d9",
+            "label": "Back Dual Wide Camera",
+            "readyState": "live",
+            "muted": false,
+            "enabled": true,
+            "contentHint": null,
+            "settings": {
+              "aspectRatio": 1.3333333333333333,
+              "backgroundBlur": false,
+              "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+              "facingMode": "environment",
+              "frameRate": 30,
+              "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+              "height": 480,
+              "powerEfficient": false,
+              "torch": false,
+              "whiteBalanceMode": "continuous",
+              "width": 640,
+              "zoom": 1
+            },
+            "capabilities": {
+              "aspectRatio": {
+                "max": 4032,
+                "min": 0.00033068783068783067
+              },
+              "backgroundBlur": [
+                false
+              ],
+              "deviceId": "B41A70A3A0C8354844223C2BE93B50B57D469B2F",
+              "facingMode": [
+                "environment"
+              ],
+              "focusDistance": {
+                "min": 0.02
+              },
+              "frameRate": {
+                "max": 60,
+                "min": 1
+              },
+              "groupId": "C0DD038EAD0C8F63F6A7455F6799D74E8D940DAC",
+              "height": {
+                "max": 3024,
+                "min": 1
+              },
+              "powerEfficient": [
+                false,
+                true
+              ],
+              "torch": true,
+              "whiteBalanceMode": [
+                "manual",
+                "continuous"
+              ],
+              "width": {
+                "max": 4032,
+                "min": 1
+              },
+              "zoom": {
+                "max": 10,
+                "min": 0.5
+              }
+            },
+            "constraints": {
+              "deviceId": {
+                "exact": "B41A70A3A0C8354844223C2BE93B50B57D469B2F"
+              }
+            },
+            "settingsKeys": [
+              "aspectRatio",
+              "backgroundBlur",
+              "deviceId",
+              "facingMode",
+              "frameRate",
+              "groupId",
+              "height",
+              "powerEfficient",
+              "torch",
+              "whiteBalanceMode",
+              "width",
+              "zoom"
+            ]
+          }
+        ]
+      },
+      {
+        "deviceId": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00",
+        "groupId": "CD35A7158DF658761F185DFE26A9E8F35B130617",
+        "label": "Back Ultra Wide Camera",
+        "durationMs": 480,
+        "error": null,
+        "tracks": [
+          {
+            "kind": "video",
+            "id": "c562a3c6-4b94-45eb-a19a-8f1a83598df9",
+            "label": "Back Ultra Wide Camera",
+            "readyState": "live",
+            "muted": false,
+            "enabled": true,
+            "contentHint": null,
+            "settings": {
+              "aspectRatio": 1.3333333333333333,
+              "backgroundBlur": false,
+              "deviceId": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00",
+              "facingMode": "environment",
+              "frameRate": 30,
+              "groupId": "CD35A7158DF658761F185DFE26A9E8F35B130617",
+              "height": 480,
+              "powerEfficient": false,
+              "torch": false,
+              "whiteBalanceMode": "continuous",
+              "width": 640,
+              "zoom": 1
+            },
+            "capabilities": {
+              "aspectRatio": {
+                "max": 4032,
+                "min": 0.00033068783068783067
+              },
+              "backgroundBlur": [
+                false
+              ],
+              "deviceId": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00",
+              "facingMode": [
+                "environment"
+              ],
+              "focusDistance": {
+                "min": 0.02
+              },
+              "frameRate": {
+                "max": 60,
+                "min": 1
+              },
+              "groupId": "CD35A7158DF658761F185DFE26A9E8F35B130617",
+              "height": {
+                "max": 3024,
+                "min": 1
+              },
+              "powerEfficient": [
+                false,
+                true
+              ],
+              "torch": true,
+              "whiteBalanceMode": [
+                "manual",
+                "continuous"
+              ],
+              "width": {
+                "max": 4032,
+                "min": 1
+              },
+              "zoom": {
+                "max": 10,
+                "min": 1
+              }
+            },
+            "constraints": {
+              "deviceId": {
+                "exact": "249ADF70B91FE9ECD0C9D1BC9BBCBF6A2582CF00"
+              }
+            },
+            "settingsKeys": [
+              "aspectRatio",
+              "backgroundBlur",
+              "deviceId",
+              "facingMode",
+              "frameRate",
+              "groupId",
+              "height",
+              "powerEfficient",
+              "torch",
+              "whiteBalanceMode",
+              "width",
+              "zoom"
+            ]
+          }
+        ]
+      },
+      {
+        "deviceId": "F80700F15BE2244BB3ECD32892815249A932FA3E",
+        "groupId": "E2B06698283D61E9488A36D694D893C353D50AA7",
+        "label": "Back Camera",
+        "durationMs": 215,
+        "error": null,
+        "tracks": [
+          {
+            "kind": "video",
+            "id": "c933042a-b5d1-42e6-ad1f-8160442abfb7",
+            "label": "Back Camera",
+            "readyState": "live",
+            "muted": false,
+            "enabled": true,
+            "contentHint": null,
+            "settings": {
+              "aspectRatio": 1.3333333333333333,
+              "backgroundBlur": false,
+              "deviceId": "F80700F15BE2244BB3ECD32892815249A932FA3E",
+              "facingMode": "environment",
+              "frameRate": 30,
+              "groupId": "E2B06698283D61E9488A36D694D893C353D50AA7",
+              "height": 480,
+              "powerEfficient": false,
+              "torch": false,
+              "whiteBalanceMode": "continuous",
+              "width": 640,
+              "zoom": 1
+            },
+            "capabilities": {
+              "aspectRatio": {
+                "max": 4032,
+                "min": 0.00033068783068783067
+              },
+              "backgroundBlur": [
+                false
+              ],
+              "deviceId": "F80700F15BE2244BB3ECD32892815249A932FA3E",
+              "facingMode": [
+                "environment"
+              ],
+              "focusDistance": {
+                "min": 0.15
+              },
+              "frameRate": {
+                "max": 60,
+                "min": 1
+              },
+              "groupId": "E2B06698283D61E9488A36D694D893C353D50AA7",
+              "height": {
+                "max": 3024,
+                "min": 1
+              },
+              "powerEfficient": [
+                false,
+                true
+              ],
+              "torch": true,
+              "whiteBalanceMode": [
+                "manual",
+                "continuous"
+              ],
+              "width": {
+                "max": 4032,
+                "min": 1
+              },
+              "zoom": {
+                "max": 10,
+                "min": 1
+              }
+            },
+            "constraints": {
+              "deviceId": {
+                "exact": "F80700F15BE2244BB3ECD32892815249A932FA3E"
+              }
+            },
+            "settingsKeys": [
+              "aspectRatio",
+              "backgroundBlur",
+              "deviceId",
+              "facingMode",
+              "frameRate",
+              "groupId",
+              "height",
+              "powerEfficient",
+              "torch",
+              "whiteBalanceMode",
+              "width",
+              "zoom"
+            ]
+          }
+        ]
+      },
+      {
+        "deviceId": "196916A30F620C2D2281B4B30E7730C18D79EA15",
+        "groupId": "48AC8BA152E2E77F797C6FF2CC5B75CAD3722EB8",
+        "label": "Front Camera",
+        "durationMs": 210,
+        "error": null,
+        "tracks": [
+          {
+            "kind": "video",
+            "id": "83754b24-e566-495c-81e1-07988544257c",
+            "label": "Front Camera",
+            "readyState": "live",
+            "muted": false,
+            "enabled": true,
+            "contentHint": null,
+            "settings": {
+              "aspectRatio": 1.3333333333333333,
+              "backgroundBlur": false,
+              "deviceId": "196916A30F620C2D2281B4B30E7730C18D79EA15",
+              "facingMode": "user",
+              "frameRate": 30,
+              "groupId": "48AC8BA152E2E77F797C6FF2CC5B75CAD3722EB8",
+              "height": 480,
+              "powerEfficient": false,
+              "whiteBalanceMode": "continuous",
+              "width": 640,
+              "zoom": 1
+            },
+            "capabilities": {
+              "aspectRatio": {
+                "max": 4032,
+                "min": 0.00033068783068783067
+              },
+              "backgroundBlur": [
+                false
+              ],
+              "deviceId": "196916A30F620C2D2281B4B30E7730C18D79EA15",
+              "facingMode": [
+                "user"
+              ],
+              "focusDistance": {
+                "min": 0.2
+              },
+              "frameRate": {
+                "max": 60,
+                "min": 1
+              },
+              "groupId": "48AC8BA152E2E77F797C6FF2CC5B75CAD3722EB8",
+              "height": {
+                "max": 3024,
+                "min": 1
+              },
+              "powerEfficient": [
+                false,
+                true
+              ],
+              "whiteBalanceMode": [
+                "manual",
+                "continuous"
+              ],
+              "width": {
+                "max": 4032,
+                "min": 1
+              },
+              "zoom": {
+                "max": 10,
+                "min": 1
+              }
+            },
+            "constraints": {
+              "deviceId": {
+                "exact": "196916A30F620C2D2281B4B30E7730C18D79EA15"
+              }
+            },
+            "settingsKeys": [
+              "aspectRatio",
+              "backgroundBlur",
+              "deviceId",
+              "facingMode",
+              "frameRate",
+              "groupId",
+              "height",
+              "powerEfficient",
+              "whiteBalanceMode",
+              "width",
+              "zoom"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "derived": {
+    "primaryDefaultFacingMode": "user",
+    "primarySettingsKeys": [
+      "aspectRatio",
+      "backgroundBlur",
+      "deviceId",
+      "facingMode",
+      "frameRate",
+      "groupId",
+      "height",
+      "powerEfficient",
+      "whiteBalanceMode",
+      "width",
+      "zoom"
+    ],
+    "primaryWidthHeight": {
+      "width": 640,
+      "height": 480
+    },
+    "videoInputCount": 5
+  },
+  "notes": {
+    "purpose": "K-00 stock Safari baseline for iPhone 17. All injected fingerprint values must derive from this file.",
+    "holdPhone": "portrait upright during capture",
+    "secondOrigin": "Re-run on a different origin to compare deviceId/groupId salting (K-53).",
+    "ticketsUnlocked": [
+      "K-32",
+      "K-50",
+      "K-51",
+      "K-52",
+      "K-53",
+      "K-56"
+    ]
+  }
+}

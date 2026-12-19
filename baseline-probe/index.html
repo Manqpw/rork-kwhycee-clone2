@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>K-00 Stock Safari Baseline</title>
+  <style>
+    :root { color-scheme: dark; --bg: #0b0b0d; --card: #16161a; --fg: #f2f2f4; --muted: #9a9aa3; --accent: #5e9eff; --ok: #70c480; --warn: #e0a85c; --bad: #e07070; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--fg); padding: 20px 16px 48px; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    .sub { color: var(--muted); margin: 0 0 18px; font-size: 0.92rem; }
+    .card { background: var(--card); border: 1px solid #ffffff14; border-radius: 14px; padding: 14px; margin: 0 0 12px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    button { appearance: none; border: 0; border-radius: 10px; padding: 12px 14px; font: inherit; font-weight: 600; background: var(--accent); color: #081018; }
+    button.secondary { background: #2a2a32; color: var(--fg); }
+    button:disabled { opacity: 0.45; }
+    video { width: 100%; max-height: 220px; background: #000; border-radius: 10px; object-fit: cover; }
+    pre { white-space: pre-wrap; word-break: break-word; font: 11px/1.4 ui-monospace, Menlo, monospace; margin: 0; max-height: 42vh; overflow: auto; }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #ffffff12; color: var(--muted); }
+    .pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); } .pill.bad { color: var(--bad); }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    select, input[type="text"] { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff18; background: #0f0f13; color: var(--fg); font: inherit; }
+    .steps { margin: 0; padding-left: 1.15rem; color: var(--muted); font-size: 0.9rem; }
+    .steps li { margin: 0 0 6px; }
+    .warnbox { border-color: #e0a85c44; }
+  </style>
+</head>
+<body>
+  <h1>K-00 · Stock Safari baseline</h1>
+  <p class="sub">Open this in <strong>Safari</strong> on the iPhone 17 — not Chrome, not the Kwhycee app. Camera access needs HTTPS (this page).</p>
+
+  <div class="card warnbox">
+    <span class="pill warn" id="ctxPill">checking…</span>
+    <ol class="steps" style="margin-top:10px">
+      <li>Settings → Safari → clear website data only if you want a clean permission state.</li>
+      <li>Tap <strong>Run full capture</strong> and Allow Camera (and Mic if asked).</li>
+      <li>Hold the phone upright (portrait). Do not rotate mid-run.</li>
+      <li>Tap <strong>Copy JSON</strong>, then AirDrop / Messages the paste to your Mac.</li>
+      <li>Save as <code>baseline-ios27.3-iphone17.json</code> and commit it.</li>
+      <li>Optional: open this same page from a <em>second origin</em> and re-run to prove deviceId salting (K-53).</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <label for="facing">Default getUserMedia constraint</label>
+    <select id="facing">
+      <option value="bare">{"video": true} only (stock default — required)</option>
+      <option value="user">facingMode: user</option>
+      <option value="environment">facingMode: environment</option>
+      <option value="audioVideo">{"audio":true,"video":true}</option>
+    </select>
+    <div class="row">
+      <button id="runBtn">Run full capture</button>
+      <button id="copyBtn" class="secondary" disabled>Copy JSON</button>
+      <button id="shareBtn" class="secondary" disabled>Share…</button>
+      <button id="stopBtn" class="secondary" disabled>Stop camera</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <video id="preview" playsinline muted autoplay></video>
+    <p class="sub" id="status" style="margin:8px 0 0">Idle.</p>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin:0 0 8px; justify-content:space-between; align-items:center">
+      <strong>Result</strong>
+      <span class="pill" id="sizePill">empty</span>
+    </div>
+    <pre id="out">{}</pre>
+  </div>
+
+<script>
+(() => {
+  const out = document.getElementById('out');
+  const status = document.getElementById('status');
+  const preview = document.getElementById('preview');
+  const runBtn = document.getElementById('runBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const shareBtn = document.getElementById('shareBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const facing = document.getElementById('facing');
+  const ctxPill = document.getElementById('ctxPill');
+  const sizePill = document.getElementById('sizePill');
+
+  let liveStream = null;
+  let lastJson = '';
+
+  function setStatus(t) { status.textContent = t; }
+
+  function isSafari() {
+    const ua = navigator.userAgent || '';
+    const isCriOS = /CriOS/i.test(ua);
+    const isFxiOS = /FxiOS/i.test(ua);
+    const isEdgiOS = /EdgiOS/i.test(ua);
+    const isSafari = /Safari/i.test(ua) && !isCriOS && !isFxiOS && !isEdgiOS;
+    return { isSafari, isCriOS, isFxiOS, isEdgiOS, ua };
+  }
+
+  function refreshContext() {
+    const s = isSafari();
+    const secure = window.isSecureContext;
+    if (!secure) {
+      ctxPill.textContent = 'NOT secure context — getUserMedia will fail';
+      ctxPill.className = 'pill bad';
+    } else if (!s.isSafari) {
+      ctxPill.textContent = 'Wrong browser — open in Safari';
+      ctxPill.className = 'pill bad';
+    } else {
+      ctxPill.textContent = 'Safari · secure context · ready';
+      ctxPill.className = 'pill ok';
+    }
+  }
+
+  function jsonClone(v) {
+    try { return JSON.parse(JSON.stringify(v)); } catch { return String(v); }
+  }
+
+  function trackInfo(track) {
+    if (!track) return null;
+    let settings = null, capabilities = null, constraints = null;
+    try { settings = track.getSettings ? track.getSettings() : null; } catch (e) { settings = { error: String(e) }; }
+    try { capabilities = track.getCapabilities ? track.getCapabilities() : null; } catch (e) { capabilities = { error: String(e) }; }
+    try { constraints = track.getConstraints ? track.getConstraints() : null; } catch (e) { constraints = { error: String(e) }; }
+    return {
+      kind: track.kind,
+      id: track.id,
+      label: track.label,
+      readyState: track.readyState,
+      muted: track.muted,
+      enabled: track.enabled,
+      contentHint: track.contentHint || null,
+      settings,
+      capabilities,
+      constraints,
+      settingsKeys: settings && typeof settings === 'object' ? Object.keys(settings).sort() : [],
+    };
+  }
+
+  async function enumerateSafe() {
+    try {
+      const list = await navigator.mediaDevices.enumerateDevices();
+      return list.map(d => ({
+        kind: d.kind,
+        deviceId: d.deviceId,
+        groupId: d.groupId,
+        label: d.label,
+      }));
+    } catch (e) {
+      return { error: String(e) };
+    }
+  }
+
+  function webglInfo() {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      if (!gl) return { available: false };
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const isWebGL2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+      return {
+        available: true,
+        webgl2: isWebGL2,
+        vendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+        renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        version: gl.getParameter(gl.VERSION),
+        shadingLanguageVersion: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+      };
+    } catch (e) {
+      return { error: String(e) };
+    }
+  }
+
+  function buildConstraints(mode) {
+    if (mode === 'user') return { video: { facingMode: 'user' } };
+    if (mode === 'environment') return { video: { facingMode: 'environment' } };
+    if (mode === 'audioVideo') return { audio: true, video: true };
+    return { video: true };
+  }
+
+  async function stopCamera() {
+    if (liveStream) {
+      liveStream.getTracks().forEach(t => t.stop());
+      liveStream = null;
+    }
+    preview.srcObject = null;
+    stopBtn.disabled = true;
+  }
+
+  async function captureOne(mode) {
+    const constraints = buildConstraints(mode);
+    const started = performance.now();
+    let stream = null;
+    let error = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (e) {
+      error = { name: e.name, message: e.message };
+    }
+    const durationMs = Math.round(performance.now() - started);
+    if (!stream) {
+      return { mode, constraints, durationMs, error, tracks: [], devicesAfter: await enumerateSafe() };
+    }
+    const tracks = stream.getTracks().map(trackInfo);
+    // Keep video for preview when this is the primary run.
+    return { mode, constraints, durationMs, error: null, tracks, stream, devicesAfter: await enumerateSafe() };
+  }
+
+  async function run() {
+    runBtn.disabled = true;
+    copyBtn.disabled = true;
+    shareBtn.disabled = true;
+    setStatus('Enumerating devices (pre-permission)…');
+    await stopCamera();
+
+    const preDevices = await enumerateSafe();
+    const mode = facing.value;
+
+    setStatus('Requesting getUserMedia…');
+    const primary = await captureOne(mode);
+    if (primary.stream) {
+      liveStream = primary.stream;
+      preview.srcObject = liveStream;
+      try { await preview.play(); } catch (_) {}
+      stopBtn.disabled = false;
+    }
+
+    // Extra facing probes without replacing the preview stream if primary failed.
+    setStatus('Probing facingMode user / environment…');
+    const userProbe = await captureOne('user');
+    if (userProbe.stream) userProbe.stream.getTracks().forEach(t => t.stop());
+    delete userProbe.stream;
+
+    const envProbe = await captureOne('environment');
+    if (envProbe.stream) envProbe.stream.getTracks().forEach(t => t.stop());
+    delete envProbe.stream;
+
+    // Open every videoinput by deviceId.exact (K-00: settings/capabilities for every device).
+    const postList = Array.isArray(primary.devicesAfter) ? primary.devicesAfter : [];
+    const videoInputs = postList.filter(d => d.kind === 'videoinput' && d.deviceId);
+    const perDevice = [];
+    for (let i = 0; i < videoInputs.length; i++) {
+      const d = videoInputs[i];
+      setStatus(`Probing device ${i + 1}/${videoInputs.length}: ${d.label || d.deviceId.slice(0, 8)}…`);
+      const started = performance.now();
+      let stream = null;
+      let error = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: d.deviceId } },
+        });
+      } catch (e) {
+        error = { name: e.name, message: e.message };
+      }
+      const durationMs = Math.round(performance.now() - started);
+      const tracks = stream ? stream.getTracks().map(trackInfo) : [];
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      perDevice.push({
+        deviceId: d.deviceId,
+        groupId: d.groupId,
+        label: d.label,
+        durationMs,
+        error,
+        tracks,
+      });
+    }
+
+    const safari = isSafari();
+    const payload = {
+      schema: 'k00-stock-safari-baseline/v1',
+      capturedAt: new Date().toISOString(),
+      origin: location.origin,
+      href: location.href,
+      secureContext: window.isSecureContext,
+      browser: safari,
+      device: {
+        platform: navigator.platform,
+        userAgent: navigator.userAgent,
+        appVersion: navigator.appVersion,
+        vendor: navigator.vendor,
+        language: navigator.language,
+        languages: [...(navigator.languages || [])],
+        hardwareConcurrency: navigator.hardwareConcurrency,
+        deviceMemory: navigator.deviceMemory ?? null,
+        maxTouchPoints: navigator.maxTouchPoints,
+        cookieEnabled: navigator.cookieEnabled,
+        webdriver: navigator.webdriver ?? null,
+        pdfViewerEnabled: navigator.pdfViewerEnabled ?? null,
+      },
+      screen: {
+        width: screen.width,
+        height: screen.height,
+        availWidth: screen.availWidth,
+        availHeight: screen.availHeight,
+        colorDepth: screen.colorDepth,
+        pixelDepth: screen.pixelDepth,
+        orientation: screen.orientation ? { type: screen.orientation.type, angle: screen.orientation.angle } : null,
+      },
+      window: {
+        devicePixelRatio: window.devicePixelRatio,
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+        outerWidth: window.outerWidth,
+        outerHeight: window.outerHeight,
+        screenX: window.screenX,
+        screenY: window.screenY,
+      },
+      intl: {
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        locale: Intl.DateTimeFormat().resolvedOptions().locale,
+      },
+      webgl: webglInfo(),
+      mediaDevices: {
+        supportedConstraints: navigator.mediaDevices && navigator.mediaDevices.getSupportedConstraints
+          ? navigator.mediaDevices.getSupportedConstraints()
+          : null,
+        enumeratePrePermission: preDevices,
+        enumeratePostPermission: primary.devicesAfter,
+      },
+      gum: {
+        primary: (() => { const p = { ...primary }; delete p.stream; return p; })(),
+        facingUser: userProbe,
+        facingEnvironment: envProbe,
+        perDeviceExact: perDevice,
+      },
+      derived: {
+        primaryDefaultFacingMode: (() => {
+          const t = (primary.tracks || []).find(x => x.kind === 'video');
+          return t && t.settings ? t.settings.facingMode || null : null;
+        })(),
+        primarySettingsKeys: (() => {
+          const t = (primary.tracks || []).find(x => x.kind === 'video');
+          return t ? t.settingsKeys || [] : [];
+        })(),
+        primaryWidthHeight: (() => {
+          const t = (primary.tracks || []).find(x => x.kind === 'video');
+          if (!t || !t.settings) return null;
+          return { width: t.settings.width, height: t.settings.height };
+        })(),
+        videoInputCount: videoInputs.length,
+      },
+      notes: {
+        purpose: 'K-00 stock Safari baseline for iPhone 17. All injected fingerprint values must derive from this file.',
+        holdPhone: 'portrait upright during capture',
+        secondOrigin: 'Re-run on a different origin to compare deviceId/groupId salting (K-53).',
+        ticketsUnlocked: ['K-32', 'K-50', 'K-51', 'K-52', 'K-53', 'K-56'],
+      },
+    };
+
+    lastJson = JSON.stringify(payload, null, 2);
+    out.textContent = lastJson;
+    sizePill.textContent = `${Math.round(lastJson.length / 1024)} KB`;
+    copyBtn.disabled = false;
+    shareBtn.disabled = !(navigator.share || navigator.clipboard);
+    setStatus(primary.error
+      ? `Capture finished with error: ${primary.error.name}`
+      : `Capture OK in ${primary.durationMs} ms — copy the JSON.`);
+    runBtn.disabled = false;
+  }
+
+  async function copy() {
+    await navigator.clipboard.writeText(lastJson);
+    setStatus('JSON copied to clipboard.');
+  }
+
+  async function share() {
+    const file = new File([lastJson], 'baseline-ios27.3-iphone17.json', { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'K-00 baseline' });
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ text: lastJson, title: 'K-00 baseline' });
+      return;
+    }
+    await copy();
+  }
+
+  runBtn.addEventListener('click', () => run().catch(e => {
+    setStatus(String(e));
+    runBtn.disabled = false;
+  }));
+  copyBtn.addEventListener('click', () => copy().catch(e => setStatus(String(e))));
+  shareBtn.addEventListener('click', () => share().catch(e => setStatus(String(e))));
+  stopBtn.addEventListener('click', () => stopCamera().then(() => setStatus('Camera stopped.')));
+  refreshContext();
+})();
+</script>
+</body>
+</html>
