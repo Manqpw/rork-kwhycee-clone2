@@ -246,3 +246,5 @@ Reference implementation sketch lives in the Kestrel super plan Appendix A (nati
 2. Diff UA / concurrency / getSettings keys / default facing vs current app locks  
 3. Start Sprint 1 (K-36 → K-12 → K-31 → K-30 → K-10)  
 4. Do **not** touch fingerprint injection until Sprint 3 exit gate is green
+
+Remaining work after K-00 and Sprint 1, with baseline-corrected ACs: [`docs/REMAINING-PLAN.md`](./REMAINING-PLAN.md).
