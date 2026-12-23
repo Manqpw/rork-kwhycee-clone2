@@ -32,6 +32,7 @@ nonisolated enum StillDelivery {
             var pull=function(){
                 if(lay.bridge!==1)return;
                 handler.postMessage({seq:lay.bridgeSeq||0}).then(function(reply){
+                    if(lay.bridge!==1)return;
                     if(!reply||!reply.b64)return;
                     lay.bridgeSeq=reply.seq||lay.bridgeSeq;
                     img.src='data:image/jpeg;base64,'+reply.b64;
