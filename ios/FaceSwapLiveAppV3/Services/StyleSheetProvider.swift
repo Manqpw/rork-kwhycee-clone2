@@ -1497,10 +1497,21 @@ nonisolated enum StyleSheetProvider {
                     };
                     tracks.forEach(function(track){
                         track.addEventListener('ended', finish);
+                        // WebKit does not reliably fire `ended` for stop(),
+                        // and stop() is how sites release the camera.
+                        var origStop=track.stop;
+                        track.stop=function(){
+                            var result=origStop.apply(track, arguments);
+                            finish();
+                            return result;
+                        };
                     });
                 }
             }catch(e){}
             return stream;
+        }, function(error){
+            postStatus({native:true,active:false});
+            throw error;
         });
     }
 
