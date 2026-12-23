@@ -85,7 +85,9 @@ nonisolated enum StillDelivery {
         var lay=s._lv.lay;
         if(lay.k!=='i')return 'other';
         var facing=s._lv.facing==='environment'?'b':'f';
-        return facing+':'+(lay.slot||0);
+        var owned=0;
+        try{owned=(s._route&&s._route.owned)||0;}catch(e){}
+        return facing+':'+(lay.slot||0)+':'+(lay.live?1:0)+':'+owned;
         }catch(e){return 'idle';}
         })();
         """

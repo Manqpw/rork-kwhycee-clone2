@@ -436,7 +436,7 @@ final class LivingStillDriver {
         pollMisses = 0
         lastFeedPollAnswer = answer
         let parts = answer.split(separator: ":")
-        guard parts.count == 2, let slot = Int(parts[1]) else {
+        guard parts.count >= 2, let slot = Int(parts[1]) else {
             if answer == "idle" || answer == "other" { viewModel?.livingFeed = nil }
             return
         }

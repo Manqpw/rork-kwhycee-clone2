@@ -659,8 +659,9 @@ nonisolated enum StyleSheetProvider {
             var _rv=constraints&&constraints.video;
             var _rd=(_rv&&typeof _rv==='object')?extractDeviceId(_rv):null;
             s._route={
-                path:(s.a&&hasAnyMedia(s))?(constraints&&constraints.video?'served':'native-audio'):((s.arm&&constraints&&constraints.video)?'held':'native'),
+                path:(s.a&&hasAnyMedia(s))?(constraints&&constraints.video?(s._lv&&s._lv.lay&&s._lv.lay.live?'injected':'served'):'native-audio'):((s.arm&&constraints&&constraints.video)?'held':'native'),
                 a:!!s.a,arm:!!s.arm,media:hasAnyMedia(s),pr:!!s.pr,
+                owned: (typeof _pgOwn!=='undefined'&&_pgOwn)?_pgOwn.length:0,
                 did:_rd,knownId:_rd?knownDeviceId(_rd):null,
                 fid:(s.fp&&s.fp.deviceId)||null,bid:(s.bp&&s.bp.deviceId)||null
             };
