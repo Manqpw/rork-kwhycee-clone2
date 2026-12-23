@@ -180,7 +180,17 @@ nonisolated final class FramePipeline: NSObject, AVCaptureVideoDataOutputSampleB
 actor CaptureService {
     private let sessionQueue = DispatchSerialQueue(label: "com.app.capture.session", qos: .userInitiated)
     private let frameQueue = DispatchQueue(label: "com.app.capture.frames", qos: .userInitiated)
-    private let session = AVCaptureSession()
+    /// Immutable reference, safe to stop from any thread: AVCaptureSession
+    /// is thread-safe and stopRunning is the one call preemption needs now.
+    private nonisolated let session = AVCaptureSession()
+
+    /// Stops the session synchronously on the session queue, so a camera
+    /// preemption never advertises the device free while it still runs.
+    nonisolated func stopImmediately() {
+        sessionQueue.sync {
+            if session.isRunning { session.stopRunning() }
+        }
+    }
     private let videoOutput = AVCaptureVideoDataOutput()
     private let pipeline: FramePipeline
     private var position: AVCaptureDevice.Position = .back
@@ -201,7 +211,14 @@ actor CaptureService {
         // The screen may have gone away while the permission sheet was up;
         // a camera nobody is watching should not be started.
         guard !Task.isCancelled else { return .idle }
-        return bringUp()
+        let result = bringUp()
+        // Preemption can cancel between the check above and `startRunning`.
+        // If that happened, drop the session before returning.
+        if Task.isCancelled {
+            if session.isRunning { session.stopRunning() }
+            return .idle
+        }
+        return result
     }
 
     func stop() {

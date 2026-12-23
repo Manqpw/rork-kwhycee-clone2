@@ -34,6 +34,9 @@ final class PreviewViewModel {
     private let captureService: CaptureService
     private var frameTask: Task<Void, Never>?
     private var sessionTask: Task<Void, Never>?
+    /// Bumped on every halt so a start that finishes after preemption cannot
+    /// bring the camera back up or publish `.running`.
+    private var captureEpoch = 0
     private var sourceTask: Task<Void, Never>?
     private var flashTask: Task<Void, Never>?
 
@@ -48,7 +51,10 @@ final class PreviewViewModel {
         self.frames = stream
         self.captureService = CaptureService(pipeline: pipeline)
         CameraArbiter.shared.registerStop(.preview) { [weak self] in
-            self?.stopCapture()
+            // Preemption must stop the session before the arbiter hands the
+            // camera on. An async stop would advertise a free device while
+            // AVCaptureSession was still running.
+            self?.haltCaptureNow()
         }
     }
 
@@ -72,30 +78,22 @@ final class PreviewViewModel {
     }
 
     func stopCapture() {
-        // Cancel whatever is in flight, then stop strictly after it, so a
-        // start that was half-way through cannot leave the camera running.
-        // The arbiter is released only after the session is really down:
-        // releasing first would advertise a free camera while
-        // AVCaptureSession is still running.
-        sessionTask?.cancel()
-        let previous = sessionTask
-        sessionTask = Task { [captureService] in
-            _ = await previous?.value
-            await captureService.stop()
-            await MainActor.run { CameraArbiter.shared.release(.preview) }
-        }
-        availability = .idle
-        previewFrame = nil
+        haltCaptureNow()
     }
 
     /// Stops the camera and waits until the session is down, so face tracking
     /// can take it back without the two sessions colliding.
     func stopCaptureAndWait() async {
+        haltCaptureNow()
+    }
+
+    /// Cancels an in-flight start, stops the session on the capture queue, and
+    /// only then releases the arbiter. Safe to call from a preemption handler.
+    private func haltCaptureNow() {
+        captureEpoch += 1
         sessionTask?.cancel()
-        let previous = sessionTask
         sessionTask = nil
-        _ = await previous?.value
-        await captureService.stop()
+        captureService.stopImmediately()
         availability = .idle
         previewFrame = nil
         CameraArbiter.shared.release(.preview)
@@ -114,11 +112,19 @@ final class PreviewViewModel {
     /// flip button cannot interleave two reconfigurations.
     private func runSession(_ operation: @escaping @Sendable (CaptureService) async -> CaptureAvailability) {
         let previous = sessionTask
+        let epoch = captureEpoch
         sessionTask = Task { [weak self, captureService] in
             _ = await previous?.value
             let result = await operation(captureService)
-            guard !Task.isCancelled else { return }
-            self?.availability = result
+            guard let self else { return }
+            // A halt that landed while this start was in flight already
+            // stopped the session. If the start won the race and came up
+            // afterwards, stop it again and leave the arbiter alone.
+            guard epoch == self.captureEpoch, !Task.isCancelled else {
+                captureService.stopImmediately()
+                return
+            }
+            self.availability = result
             // A failed start must not keep the camera slot: Preview would
             // block setup and tracking while showing only an error.
             if result != .running {

@@ -97,6 +97,29 @@ struct CameraArbiterTests {
         #expect(!arbiter.acquireSetup())
         #expect(arbiter.owner == .preview)
     }
+
+    @Test func secondYieldDoesNotDemoteAConfirmedStream() {
+        let arbiter = CameraArbiter()
+        arbiter.yieldToWebPage()
+        arbiter.noteWebStreamActive()
+        arbiter.yieldToWebPage()
+        #expect(arbiter.owner == .webPage)
+        #expect(arbiter.webStreamConfirmed)
+        #expect(!arbiter.acquire(.preview))
+    }
+
+    @Test func everyStopHandlerForAnOwnerRuns() {
+        let arbiter = CameraArbiter()
+        var first = false
+        var second = false
+        arbiter.registerStop(.testClip) { first = true }
+        arbiter.registerStop(.testClip) { second = true }
+        #expect(arbiter.acquire(.testClip))
+        #expect(arbiter.acquire(.preview))
+        #expect(first)
+        #expect(second)
+        #expect(arbiter.owner == .preview)
+    }
 }
 
 struct LivingStillsAvailabilityTests {

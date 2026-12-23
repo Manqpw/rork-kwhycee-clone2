@@ -306,15 +306,19 @@ struct BrowserWebContainer: UIViewRepresentable {
                 vm?.flushPendingScriptRebuild()
                 vm?.syncMediaToPage()
                 vm?.fetchConstraintLogs()
-                // A fresh document means no feed is running yet. A prompt card
-                // asked for by THIS page stays up: wiping it here killed the
-                // decision path for every camera request fired during the
-                // load, which is exactly when most sites ask.
-                vm?.activeStreamFacing = nil
-                vm?.isLiveStreamActive = false
-                vm?.motionEasedLevel = 0
-                vm?.resetInjectSessionForNewDocument()
-                CameraArbiter.shared.releaseWebPage()
+                // A camera request can land while the document is still
+                // loading. If that stream is already confirmed, this finish
+                // must not wipe it or hand the camera away. An unconfirmed
+                // yield stays until the next navigation, because the page may
+                // still be about to open the device.
+                let streamLive = vm?.isLiveStreamActive == true
+                    || CameraArbiter.shared.webStreamConfirmed
+                if !streamLive {
+                    vm?.activeStreamFacing = nil
+                    vm?.isLiveStreamActive = false
+                    vm?.motionEasedLevel = 0
+                    vm?.resetInjectSessionForNewDocument()
+                }
             }
         }
 

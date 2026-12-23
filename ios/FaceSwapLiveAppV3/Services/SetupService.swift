@@ -49,6 +49,15 @@ final class SetupService {
     private let mediaTestService = MediaTestService()
     private let fingerprintService = FingerprintService()
 
+    init() {
+        CameraArbiter.shared.registerStop(.testClip) {
+            // Motion-match shares this owner and stops its own recorder.
+            // Setup must drop whichever capture session it currently holds,
+            // or a preempted scan keeps the device after the arbiter moves on.
+            SetupCameraHold.shared.stopNow()
+        }
+    }
+
     func runFullScan() async -> DeviceProfile? {
         isScanning = true
         progress = 0
@@ -247,8 +256,12 @@ final class SetupService {
         var supportedPresetNames: [String] = []
         let tempSession = AVCaptureSession()
         let setupHeld = CameraArbiter.shared.acquireSetup()
-        defer { if setupHeld { CameraArbiter.shared.releaseSetup() } }
+        defer {
+            SetupCameraHold.shared.detach(tempSession)
+            if setupHeld { CameraArbiter.shared.releaseSetup() }
+        }
         if setupHeld, let input = try? AVCaptureDeviceInput(device: device) {
+            SetupCameraHold.shared.attach(tempSession)
             tempSession.beginConfiguration()
             if tempSession.canAddInput(input) {
                 tempSession.addInput(input)
@@ -961,6 +974,61 @@ final class SetupService {
     }
 }
 
+/// The setup capture session that is open right now, if any. Preemption stops
+/// it from the arbiter handler; the scan task then sees a dead session and
+/// returns. `AVCaptureSession` is safe to stop from another thread.
+nonisolated final class SetupCameraHold: @unchecked Sendable {
+    static let shared = SetupCameraHold()
+
+    private let lock = NSLock()
+    private var session: AVCaptureSession?
+    private var movie: AVCaptureMovieFileOutput?
+    /// Bumped by `stopNow` so a recording that starts after preemption can
+    /// see that its claim is already gone and shut the session down again.
+    private var epoch = 0
+
+    @discardableResult
+    func attach(_ session: AVCaptureSession, movie: AVCaptureMovieFileOutput? = nil) -> Int {
+        lock.lock()
+        self.session = session
+        self.movie = movie
+        let current = epoch
+        lock.unlock()
+        return current
+    }
+
+    func detach(_ session: AVCaptureSession) {
+        lock.lock()
+        if self.session === session {
+            self.session = nil
+            self.movie = nil
+        }
+        lock.unlock()
+    }
+
+    func isCurrent(_ epoch: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return self.epoch == epoch
+    }
+
+    func stopNow() {
+        lock.lock()
+        epoch += 1
+        let session = self.session
+        let movie = self.movie
+        self.session = nil
+        self.movie = nil
+        lock.unlock()
+        if movie?.isRecording == true {
+            movie?.stopRecording()
+        }
+        if session?.isRunning == true {
+            session?.stopRunning()
+        }
+    }
+}
+
 // MARK: - Test clip
 
 /// One short recording, owned entirely by the task that runs it.
@@ -1015,12 +1083,19 @@ nonisolated private enum TestClipRecording {
         if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
         session.commitConfiguration()
 
+        let claim = SetupCameraHold.shared.attach(session, movie: movieOutput)
         session.startRunning()
-        guard session.isRunning else {
+        guard session.isRunning, SetupCameraHold.shared.isCurrent(claim) else {
+            if session.isRunning { session.stopRunning() }
+            SetupCameraHold.shared.detach(session)
             continuation.finish()
             return nil
         }
-        defer { session.stopRunning() }
+        defer {
+            if movieOutput.isRecording { movieOutput.stopRecording() }
+            if session.isRunning { session.stopRunning() }
+            SetupCameraHold.shared.detach(session)
+        }
 
         movieOutput.startRecording(to: outputURL, recordingDelegate: delegate)
 

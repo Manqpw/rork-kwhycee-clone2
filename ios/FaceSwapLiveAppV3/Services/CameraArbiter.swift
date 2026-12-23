@@ -31,10 +31,14 @@ final class CameraArbiter {
     /// permission-time yield alone must not lock the camera forever: the
     /// next navigation may never come, and Preview would starve.
     private(set) var webStreamConfirmed = false
-    private var stopHandlers: [Owner: () -> Void] = [:]
+    private var stopHandlers: [Owner: [() -> Void]] = [:]
 
     func registerStop(_ owner: Owner, handler: @escaping () -> Void) {
-        stopHandlers[owner] = handler
+        stopHandlers[owner, default: []].append(handler)
+    }
+
+    private func runStopHandlers(_ owner: Owner) {
+        stopHandlers[owner]?.forEach { $0() }
     }
 
     /// Take the camera. Preempts a lower-priority owner by calling its stop
@@ -46,7 +50,7 @@ final class CameraArbiter {
             if current.priority >= requester.priority && !staleWebYield {
                 return false
             }
-            stopHandlers[current]?()
+            runStopHandlers(current)
             owner = nil
             webStreamConfirmed = false
         }
@@ -62,8 +66,9 @@ final class CameraArbiter {
 
     /// Drop every in-app session so WKWebView can open the device.
     func yieldToWebPage() {
-        if let current = owner, current != .webPage {
-            stopHandlers[current]?()
+        if owner == .webPage { return }
+        if let current = owner {
+            runStopHandlers(current)
             owner = nil
         }
         owner = .webPage
