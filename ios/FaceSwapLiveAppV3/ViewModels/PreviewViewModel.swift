@@ -64,6 +64,10 @@ final class PreviewViewModel {
     var isCameraRunning: Bool { availability == .running }
 
     func startCapture() {
+        // A second start while one is already coming up would queue behind
+        // the first. If the first then fails and releases the arbiter, the
+        // queued start would open the camera with no claim.
+        if availability == .starting || availability == .running { return }
         if frameTask == nil {
             frameTask = Task { [weak self, frames] in
                 for await frame in frames {
@@ -143,7 +147,7 @@ final class PreviewViewModel {
             self.availability = result
             // A failed start must not keep the camera slot: Preview would
             // block setup and tracking while showing only an error.
-            if result != .running {
+            if result != .running, CameraArbiter.shared.owner == .preview {
                 CameraArbiter.shared.release(.preview)
             }
         }
