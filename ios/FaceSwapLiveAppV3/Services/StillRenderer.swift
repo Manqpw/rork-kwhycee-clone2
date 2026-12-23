@@ -78,7 +78,12 @@ enum StillRenderer {
             // is not holding at this size. Step down only then.
             if overBudgetStreak >= Self.overBudgetFramesToStep {
                 overBudgetStreak = 0
-                let next = max(256, Int(Double(longSideCap) * 0.75))
+                // Document mode must not step under the MRZ floor. Face mode
+                // can still climb down the ladder toward 256.
+                let floor = preferredCeiling >= StillRetarget.documentLongSide
+                    ? StillRetarget.documentFloor
+                    : 256
+                let next = max(floor, Int(Double(longSideCap) * 0.75))
                 if next != longSideCap {
                     longSideCap = next
                     PipelineTrace.emit(

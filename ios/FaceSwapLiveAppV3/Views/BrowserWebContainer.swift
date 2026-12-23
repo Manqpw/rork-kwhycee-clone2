@@ -171,9 +171,11 @@ struct BrowserWebContainer: UIViewRepresentable {
                 // the claim so Preview cannot treat it as stale. A prompt is
                 // left unconfirmed: the user may deny it, and the next
                 // navigation releases either claim.
-                if answer.decision == .grant {
-                    CameraArbiter.shared.noteWebStreamActive()
-                }
+                // Confirm on prompt as well as grant. After the user allows
+                // the prompt, WebKit opens the camera and native pages never
+                // post the injected status ping. A denial is released when
+                // the app comes back to the foreground.
+                CameraArbiter.shared.noteWebStreamActive()
             }
             if answer.requestCamera {
                 AVCaptureDevice.requestAccess(for: .video) { _ in }
@@ -276,7 +278,10 @@ struct BrowserWebContainer: UIViewRepresentable {
                 // to it, so the indicator drops back until the next page
                 // proves itself.
                 vm?.notePipelinePageChange()
-                CameraArbiter.shared.releaseWebPage()
+                // Do not release the camera here. A provisional load can fail
+                // and leave the current page on screen, still holding the
+                // device. The claim drops in `didCommit`, once the old
+                // document is actually gone.
             }
         }
 
@@ -285,6 +290,9 @@ struct BrowserWebContainer: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            // The previous document is gone, so its camera claim goes with it.
+            // Release on this turn, before the new page can ask again.
+            CameraArbiter.shared.releaseWebPage()
             let vm = viewModel
             Task { @MainActor in
                 // Earliest point the new document really exists. Anything that
@@ -293,6 +301,10 @@ struct BrowserWebContainer: UIViewRepresentable {
                 // where it is going.
                 vm?.applySiteState()
             }
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            CameraArbiter.shared.releaseWebPage()
         }
 
         func webView(

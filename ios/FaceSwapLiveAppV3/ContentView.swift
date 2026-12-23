@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 enum AppTab: Hashable {
@@ -95,6 +96,13 @@ struct ContentView: View {
             faceTracking.isForeground = phase == .active
             if phase == .active {
                 faceTracking.reprobeLocalNetwork()
+                // A camera prompt the user denied never opens a stream, and
+                // native pages do not post a stop ping. Drop that claim so
+                // Preview and face tracking can use the device again.
+                let camera = AVCaptureDevice.authorizationStatus(for: .video)
+                if camera == .denied || camera == .restricted {
+                    CameraArbiter.shared.releaseWebPage()
+                }
             }
         }
         // When the engine probe lands, any web view opened in the first beat
