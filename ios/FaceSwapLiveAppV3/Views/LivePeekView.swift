@@ -100,7 +100,7 @@ struct LivePeekView: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 15))
                         .foregroundStyle(.white.opacity(0.75), .black.opacity(0.45))
-                        .frame(width: 30, height: 30)
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
                 .accessibilityLabel("Hide look-in")

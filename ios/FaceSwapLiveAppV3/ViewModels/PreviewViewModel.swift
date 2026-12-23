@@ -74,15 +74,18 @@ final class PreviewViewModel {
     func stopCapture() {
         // Cancel whatever is in flight, then stop strictly after it, so a
         // start that was half-way through cannot leave the camera running.
+        // The arbiter is released only after the session is really down:
+        // releasing first would advertise a free camera while
+        // AVCaptureSession is still running.
         sessionTask?.cancel()
         let previous = sessionTask
         sessionTask = Task { [captureService] in
             _ = await previous?.value
             await captureService.stop()
+            await MainActor.run { CameraArbiter.shared.release(.preview) }
         }
         availability = .idle
         previewFrame = nil
-        CameraArbiter.shared.release(.preview)
     }
 
     /// Stops the camera and waits until the session is down, so face tracking
@@ -116,6 +119,11 @@ final class PreviewViewModel {
             let result = await operation(captureService)
             guard !Task.isCancelled else { return }
             self?.availability = result
+            // A failed start must not keep the camera slot: Preview would
+            // block setup and tracking while showing only an error.
+            if result != .running {
+                CameraArbiter.shared.release(.preview)
+            }
         }
     }
 

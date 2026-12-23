@@ -10,6 +10,7 @@ struct LinkQRCodeView: View {
     var body: some View {
         if let image = Self.image(for: message) {
             Image(uiImage: image)
+                .accessibilityLabel("QR code showing \(message). For reading only; Live Link Face cannot scan to add a target.")
                 .interpolation(.none)
                 .resizable()
                 .scaledToFit()

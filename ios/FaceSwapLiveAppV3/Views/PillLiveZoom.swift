@@ -81,7 +81,7 @@ struct PillLiveZoom: View {
             Image(systemName: systemImage)
                 .font(.system(size: 12, weight: .heavy))
                 .foregroundStyle(.white.opacity(enabled ? 0.9 : 0.28))
-                .frame(width: 30, height: 30)
+                .frame(width: 40, height: 40)
                 .background(Color.white.opacity(enabled ? 0.10 : 0.04), in: .circle)
                 .contentShape(.circle)
         }

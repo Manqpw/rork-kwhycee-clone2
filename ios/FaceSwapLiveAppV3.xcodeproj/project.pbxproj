@@ -29,9 +29,22 @@
 		105FC5932E9EAD3200EA8BCF /* FaceSwapLiveAppV3UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FaceSwapLiveAppV3UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		10FSYNC12E9EAD3100EA8BCF /* Exceptions for "FaceSwapLiveAppV3" folder in "FaceSwapLiveAppV3" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 105FC5792E9EAD3100EA8BCF /* FaceSwapLiveAppV3 */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		105FC57C2E9EAD3100EA8BCF /* FaceSwapLiveAppV3 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				10FSYNC12E9EAD3100EA8BCF /* Exceptions for "FaceSwapLiveAppV3" folder in "FaceSwapLiveAppV3" target */,
+			);
 			path = FaceSwapLiveAppV3;
 			sourceTree = "<group>";
 		};

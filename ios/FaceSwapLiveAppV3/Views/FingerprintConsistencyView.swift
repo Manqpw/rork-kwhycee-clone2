@@ -5,7 +5,7 @@ struct FingerprintConsistencyView: View {
     @State private var iterations: Int = 5
 
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollView {
                 VStack(spacing: 16) {
                     overallStatusBanner

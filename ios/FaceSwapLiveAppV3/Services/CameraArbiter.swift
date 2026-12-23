@@ -27,6 +27,10 @@ final class CameraArbiter {
     }
 
     private(set) var owner: Owner?
+    /// True only after the page confirms a native stream is running. A
+    /// permission-time yield alone must not lock the camera forever: the
+    /// next navigation may never come, and Preview would starve.
+    private(set) var webStreamConfirmed = false
     private var stopHandlers: [Owner: () -> Void] = [:]
 
     func registerStop(_ owner: Owner, handler: @escaping () -> Void) {
@@ -38,11 +42,13 @@ final class CameraArbiter {
     @discardableResult
     func acquire(_ requester: Owner) -> Bool {
         if let current = owner, current != requester {
-            if current.priority >= requester.priority {
+            let staleWebYield = current == .webPage && !webStreamConfirmed
+            if current.priority >= requester.priority && !staleWebYield {
                 return false
             }
             stopHandlers[current]?()
             owner = nil
+            webStreamConfirmed = false
         }
         owner = requester
         return true
@@ -51,6 +57,7 @@ final class CameraArbiter {
     func release(_ requester: Owner) {
         guard owner == requester else { return }
         owner = nil
+        if requester == .webPage { webStreamConfirmed = false }
     }
 
     /// Drop every in-app session so WKWebView can open the device.
@@ -60,6 +67,20 @@ final class CameraArbiter {
             owner = nil
         }
         owner = .webPage
+        webStreamConfirmed = false
+    }
+
+    /// The page reports a native stream is actually running: now the web
+    /// page really owns the device until it reports the stream stopped.
+    func noteWebStreamActive() {
+        guard owner == .webPage else { return }
+        webStreamConfirmed = true
+    }
+
+    func noteWebStreamStopped() {
+        guard owner == .webPage else { return }
+        webStreamConfirmed = false
+        owner = nil
     }
 
     func releaseWebPage() {

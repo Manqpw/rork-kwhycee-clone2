@@ -996,7 +996,11 @@ nonisolated private enum TestClipRecording {
 
     @concurrent
     static func record(deviceID: String, to outputURL: URL) async -> SetupService.TestClipResult? {
-        guard let device = AVCaptureDevice(uniqueID: deviceID),
+        // Never open a device the arbiter has not handed to setup: the
+        // caller acquires, and a preempted scan must fail, not contend.
+        let ownsCamera = await MainActor.run { CameraArbiter.shared.owner == .testClip }
+        guard ownsCamera,
+              let device = AVCaptureDevice(uniqueID: deviceID),
               let input = try? AVCaptureDeviceInput(device: device) else { return nil }
 
         let session = AVCaptureSession()

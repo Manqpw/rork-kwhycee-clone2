@@ -347,6 +347,8 @@ struct BrowserContentView: View {
                         .foregroundStyle(.white.opacity(0.55))
                         .frame(width: 26, height: 26)
                         .background(.ultraThinMaterial, in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Circle())
                         .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
                         .contentShape(Circle())
                 }
@@ -620,6 +622,7 @@ struct BrowserContentView: View {
                 }
             } label: {
                 toolbarIcon("chevron.backward")
+            .accessibilityLabel(viewModel.canGoBack ? "Back" : "Home")
             }
             .disabled(viewModel.currentURL == nil)
 
@@ -628,6 +631,7 @@ struct BrowserContentView: View {
             Button { viewModel.goForward() } label: {
                 toolbarIcon("chevron.forward")
             }
+            .accessibilityLabel("Forward")
             .disabled(!viewModel.canGoForward)
 
             Spacer()
@@ -659,6 +663,7 @@ struct BrowserContentView: View {
                 viewModel.addBookmark()
             } label: {
                 toolbarIcon(viewModel.isCurrentPageBookmarked() ? "bookmark.fill" : "bookmark")
+            .accessibilityLabel(viewModel.isCurrentPageBookmarked() ? "Bookmarked" : "Bookmark this page")
             }
             .disabled(viewModel.currentURL == nil)
 
@@ -667,6 +672,7 @@ struct BrowserContentView: View {
             Button { viewModel.showBookmarks = true } label: {
                 toolbarIcon("book")
             }
+            .accessibilityLabel("Bookmarks")
 
             Spacer()
 

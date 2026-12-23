@@ -28,7 +28,7 @@ struct FaceTrackingEngineerCard: View {
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(isExpanded ? 180 : 0))
                 }
-                .frame(minHeight: 32)
+                .frame(minHeight: 44)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -83,7 +83,7 @@ struct FaceTrackingEngineerCard: View {
                 .font(.caption.weight(.semibold))
         }
         .tint(.cyan)
-        .frame(minHeight: 36)
+        .frame(minHeight: 44)
     }
 
     @ViewBuilder
@@ -106,7 +106,7 @@ struct FaceTrackingEngineerCard: View {
                       systemImage: copied ? "checkmark" : "doc.on.doc")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(copied ? .green : .cyan)
-                    .frame(maxWidth: .infinity, minHeight: 40)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .background(.white.opacity(0.08), in: .rect(cornerRadius: 10))
             }
             .buttonStyle(.plain)

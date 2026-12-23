@@ -3,8 +3,8 @@ import PhotosUI
 
 struct ImageSelectionSheet: View {
     let onImageSelected: (UIImage) -> Void
-    @State private var friendPickerItem: PhotosPickerItem?
-    @State private var celebrityPickerItem: PhotosPickerItem?
+    @State private var pickerItem: PhotosPickerItem?
+    @State private var loadFailed = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -14,26 +14,23 @@ struct ImageSelectionSheet: View {
                     .font(.title2.bold())
                     .padding(.top, 4)
 
-                HStack(spacing: 16) {
-                    PhotosPicker(selection: $friendPickerItem, matching: .images) {
-                        OptionCard(
-                            icon: "person.2.fill",
-                            title: "Friend",
-                            subtitle: "Pick from your photos",
-                            colors: [Color(red: 0.2, green: 0.5, blue: 1.0), Color(red: 0.3, green: 0.8, blue: 0.9)]
-                        )
-                    }
-
-                    PhotosPicker(selection: $celebrityPickerItem, matching: .images) {
-                        OptionCard(
-                            icon: "star.fill",
-                            title: "Celebrity",
-                            subtitle: "Upload a photo",
-                            colors: [Color(red: 0.7, green: 0.3, blue: 0.9), Color(red: 1.0, green: 0.4, blue: 0.6)]
-                        )
-                    }
+                PhotosPicker(selection: $pickerItem, matching: .images) {
+                    OptionCard(
+                        icon: "photo.on.rectangle.angled",
+                        title: "Choose a photo",
+                        subtitle: "Pick a clear, front-facing face from Photos",
+                        colors: [Color(red: 0.2, green: 0.5, blue: 1.0), Color(red: 0.3, green: 0.8, blue: 0.9)]
+                    )
                 }
                 .padding(.horizontal)
+                .accessibilityLabel("Choose a photo from Photos")
+
+                if loadFailed {
+                    Label("That photo could not be loaded. Try another one.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal)
+                }
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Tips")
@@ -57,10 +54,7 @@ struct ImageSelectionSheet: View {
                 }
             }
         }
-        .onChange(of: friendPickerItem) { _, item in
-            loadImage(from: item)
-        }
-        .onChange(of: celebrityPickerItem) { _, item in
+        .onChange(of: pickerItem) { _, item in
             loadImage(from: item)
         }
     }
@@ -70,7 +64,10 @@ struct ImageSelectionSheet: View {
         Task {
             if let data = try? await item.loadTransferable(type: Data.self),
                let image = UIImage(data: data) {
+                loadFailed = false
                 onImageSelected(image)
+            } else {
+                loadFailed = true
             }
         }
     }

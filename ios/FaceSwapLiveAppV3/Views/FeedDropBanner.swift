@@ -74,7 +74,7 @@ struct FeedDropBanner: View {
                             .font(.caption.weight(.bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 12)
-                            .frame(minHeight: 34)
+                            .frame(minHeight: 44)
                             .background(.red, in: Capsule())
                     }
                     .buttonStyle(.plain)

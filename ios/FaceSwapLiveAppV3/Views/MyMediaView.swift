@@ -202,7 +202,7 @@ struct MyMediaView: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(.secondary)
-                            .frame(width: 30, height: 30)
+                            .frame(width: 44, height: 44)
                             .background(MediaTheme.well, in: .circle)
                     }
                     .buttonStyle(.plain)

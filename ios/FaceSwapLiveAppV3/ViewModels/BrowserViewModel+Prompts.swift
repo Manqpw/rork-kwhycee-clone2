@@ -84,6 +84,11 @@ extension BrowserViewModel {
                 }
             }
             isLiveStreamActive = active
+            if active {
+                CameraArbiter.shared.noteWebStreamActive()
+            } else if wasActive {
+                CameraArbiter.shared.noteWebStreamStopped()
+            }
             // A live stream keeps the motion bridge running — its picture only
             // moves while real readings flow. A quiet page does not need it
             // unless the site itself was granted the sensors.

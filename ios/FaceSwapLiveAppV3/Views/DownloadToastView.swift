@@ -35,7 +35,7 @@ struct DownloadToastView: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(.white.opacity(0.8))
-                            .frame(width: 30, height: 30)
+                            .frame(width: 44, height: 44)
                             .background(Color.white.opacity(0.12), in: .circle)
                     }
                     .buttonStyle(.plain)

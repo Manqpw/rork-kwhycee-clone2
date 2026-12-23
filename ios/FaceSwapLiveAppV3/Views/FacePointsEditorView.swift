@@ -15,6 +15,9 @@ struct FacePointsEditorView: View {
     @State private var undo: [[FaceHandle: FaceNudge]] = []
     @State private var zoom: CGFloat = 1
     @State private var pan: CGSize = .zero
+    @State private var baseZoom: CGFloat = 1
+    @State private var basePan: CGSize = .zero
+    @State private var showDiscardConfirm = false
     @State private var drag: HandleDrag?
     @State private var comparing = false
     @State private var canvasSize: CGSize = .zero
@@ -65,10 +68,17 @@ struct FacePointsEditorView: View {
             }
             .navigationTitle("Face points")
             .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("Discard face point edits?", isPresented: $showDiscardConfirm, titleVisibility: .visible) {
+                Button("Discard edits", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("These nudges have not been saved.")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Reset") { reset() }
-                        .disabled(rig.nudges.isEmpty)
+                    Button("Cancel") {
+                        if rig.nudges.isEmpty { dismiss() } else { showDiscardConfirm = true }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -96,6 +106,7 @@ struct FacePointsEditorView: View {
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
+                        .frame(minHeight: 44)
                         .background(.ultraThinMaterial, in: Capsule())
                 }
             }
@@ -214,22 +225,27 @@ struct FacePointsEditorView: View {
     private var magnify: some Gesture {
         MagnifyGesture()
             .onChanged { value in
-                zoom = min(4, max(1, value.magnification))
+                zoom = min(4, max(1, baseZoom * value.magnification))
             }
+            .onEnded { _ in baseZoom = zoom }
     }
 
     private var backgroundPan: some Gesture {
         DragGesture()
             .onChanged { value in
                 guard drag == nil else { return }
-                pan = value.translation
+                pan = CGSize(width: basePan.width + value.translation.width,
+                             height: basePan.height + value.translation.height)
             }
             .onEnded { value in
                 let downward = value.translation.height > 160
                     && value.translation.height > abs(value.translation.width) * 1.6
-                guard drag == nil, zoom < 1.15, downward else { return }
-                pan = .zero
-                dismiss()
+                guard drag == nil, zoom < 1.15, downward else {
+                    basePan = pan
+                    return
+                }
+                pan = basePan
+                if rig.nudges.isEmpty { dismiss() } else { showDiscardConfirm = true }
             }
     }
 

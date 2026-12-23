@@ -118,6 +118,20 @@ final class MotionMatchService: NSObject {
     weak var webView: WKWebView?
 
     private var refRecorder: RefCameraRecorder?
+    /// Set when a higher-priority owner takes the camera mid-check.
+    private(set) var wasPreempted = false
+
+    override init() {
+        super.init()
+        CameraArbiter.shared.registerStop(.testClip) { [weak self] in
+            guard let self, self.isRunning else { return }
+            self.wasPreempted = true
+            self.refRecorder?.stop()
+            self.refRecorder = nil
+            self.stage = .failed("The camera was taken by another session.")
+        }
+    }
+
     private var refSamples: [ShiftSample] = []
     private var injSamples: [ShiftSample] = []
     private var injCanvasWidth: Double = 0
@@ -127,6 +141,7 @@ final class MotionMatchService: NSObject {
     // MARK: - Run
 
     func reset() {
+        wasPreempted = false
         refRecorder?.stop()
         refRecorder = nil
         refSamples = []
@@ -158,6 +173,7 @@ final class MotionMatchService: NSObject {
             return
         }
         refRecorder = recorder
+        if wasPreempted { return }
         let stillInt = Self.stillMs / 1_000
         let waveInt = Self.waveMs / 1_000
         for remaining in stride(from: stillInt, through: 1, by: -1) {

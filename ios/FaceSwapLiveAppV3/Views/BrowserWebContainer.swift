@@ -121,6 +121,8 @@ struct BrowserWebContainer: UIViewRepresentable {
         coordinator.canGoBackObservation = nil
         coordinator.canGoForwardObservation = nil
         coordinator.webView = nil
+        // The web view is gone: its camera claim goes with it.
+        CameraArbiter.shared.releaseWebPage()
     }
 
     /// Every WebKit delegate protocol here is main-actor bound, so the delegate
@@ -264,7 +266,12 @@ struct BrowserWebContainer: UIViewRepresentable {
                 // to it, so the indicator drops back until the next page
                 // proves itself.
                 vm?.notePipelinePageChange()
+                CameraArbiter.shared.releaseWebPage()
             }
+        }
+
+        func webViewDidClose(_ webView: WKWebView) {
+            CameraArbiter.shared.releaseWebPage()
         }
 
         func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -320,7 +327,9 @@ struct BrowserWebContainer: UIViewRepresentable {
                 replyHandler(nil, "unknown handler")
                 return
             }
-            let requested = (message.body as? [String: Any])?["seq"] as? Int ?? 0
+            // WebKit delivers JS numbers as NSNumber; a plain `as? Int`
+            // can fail and pin every pull to seq 0, resending one frame.
+            let requested = ((message.body as? [String: Any])?["seq"] as? NSNumber)?.intValue ?? 0
             if let reply = FrameRelay.shared.reply(after: requested) {
                 replyHandler(reply, nil)
             } else {

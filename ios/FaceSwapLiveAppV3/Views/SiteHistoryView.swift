@@ -4,7 +4,7 @@ struct SiteHistoryView: View {
     let siteHistory: SiteHistoryService
 
     var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 let sites = siteHistory.uniqueSites()
                 if sites.isEmpty {

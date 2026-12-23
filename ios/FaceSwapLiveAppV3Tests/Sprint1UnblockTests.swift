@@ -74,6 +74,23 @@ struct CameraArbiterTests {
         #expect(arbiter.owner == .webPage)
     }
 
+    @Test func unconfirmedWebYieldDoesNotStarvePreview() {
+        let arbiter = CameraArbiter()
+        arbiter.yieldToWebPage()
+        #expect(arbiter.acquire(.preview))
+        #expect(arbiter.owner == .preview)
+    }
+
+    @Test func confirmedWebStreamBlocksPreview() {
+        let arbiter = CameraArbiter()
+        arbiter.yieldToWebPage()
+        arbiter.noteWebStreamActive()
+        #expect(!arbiter.acquire(.preview))
+        #expect(arbiter.owner == .webPage)
+        arbiter.noteWebStreamStopped()
+        #expect(arbiter.owner == nil)
+    }
+
     @Test func setupCannotStealPreview() {
         let arbiter = CameraArbiter()
         #expect(arbiter.acquire(.preview))
