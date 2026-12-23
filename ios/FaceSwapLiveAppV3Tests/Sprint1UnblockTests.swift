@@ -108,6 +108,18 @@ struct CameraArbiterTests {
         #expect(!arbiter.acquire(.preview))
     }
 
+    @Test func releasingTheWebClaimRunsFreeHandlers() {
+        let arbiter = CameraArbiter()
+        var freed = false
+        arbiter.registerFree { freed = true }
+        arbiter.yieldToWebPage()
+        arbiter.noteWebStreamActive()
+        #expect(!freed)
+        arbiter.releaseWebPage()
+        #expect(freed)
+        #expect(arbiter.owner == nil)
+    }
+
     @Test func confirmingANativeYieldBlocksPreview() {
         let arbiter = CameraArbiter()
         arbiter.yieldToWebPage()

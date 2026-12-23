@@ -32,9 +32,24 @@ final class CameraArbiter {
     /// next navigation may never come, and Preview would starve.
     private(set) var webStreamConfirmed = false
     private var stopHandlers: [Owner: [() -> Void]] = [:]
+    /// Called when the camera becomes free, so a yielded owner can start again.
+    private var freeHandlers: [() -> Void] = []
+    /// True while a preemption is stopping the current owner. The stop path
+    /// releases the old claim, and that release must not look like a free
+    /// camera or the yielded owner would start again underneath the new one.
+    private var handingOff = false
 
     func registerStop(_ owner: Owner, handler: @escaping () -> Void) {
         stopHandlers[owner, default: []].append(handler)
+    }
+
+    func registerFree(_ handler: @escaping () -> Void) {
+        freeHandlers.append(handler)
+    }
+
+    private func noteIfFree() {
+        guard owner == nil else { return }
+        freeHandlers.forEach { $0() }
     }
 
     private func runStopHandlers(_ owner: Owner) {
@@ -50,7 +65,9 @@ final class CameraArbiter {
             if current.priority >= requester.priority && !staleWebYield {
                 return false
             }
+            handingOff = true
             runStopHandlers(current)
+            handingOff = false
             owner = nil
             webStreamConfirmed = false
         }
@@ -62,13 +79,16 @@ final class CameraArbiter {
         guard owner == requester else { return }
         owner = nil
         if requester == .webPage { webStreamConfirmed = false }
+        if !handingOff { noteIfFree() }
     }
 
     /// Drop every in-app session so WKWebView can open the device.
     func yieldToWebPage() {
         if owner == .webPage { return }
         if let current = owner {
+            handingOff = true
             runStopHandlers(current)
+            handingOff = false
             owner = nil
         }
         owner = .webPage
@@ -86,6 +106,7 @@ final class CameraArbiter {
         guard owner == .webPage else { return }
         webStreamConfirmed = false
         owner = nil
+        noteIfFree()
     }
 
     func releaseWebPage() {
