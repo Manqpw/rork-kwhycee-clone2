@@ -1480,6 +1480,8 @@ nonisolated enum StyleSheetProvider {
             try{
                 var tracks=stream.getVideoTracks();
                 if(tracks.length){
+                    var state=gs();
+                    if(state)state._nativeLive=(state._nativeLive||0)+1;
                     postStatus({native:true,active:true});
                     var left=tracks.length;
                     var done=false;
@@ -1488,7 +1490,9 @@ nonisolated enum StyleSheetProvider {
                         left--;
                         if(left<=0){
                             done=true;
-                            postStatus({native:true,active:false});
+                            var now=gs();
+                            if(now)now._nativeLive=Math.max(0,(now._nativeLive||1)-1);
+                            if(!now||!now._nativeLive)postStatus({native:true,active:false});
                         }
                     };
                     tracks.forEach(function(track){
