@@ -31,6 +31,10 @@ final class CameraArbiter {
     /// permission-time yield alone must not lock the camera forever: the
     /// next navigation may never come, and Preview would starve.
     private(set) var webStreamConfirmed = false
+    /// Native camera requests that have been allowed but have not yet opened
+    /// or failed. A late failure must not drop a newer request's claim.
+    private var nativeRequests = 0
+    private var nativeLive = 0
     private var stopHandlers: [Owner: [() -> Void]] = [:]
     /// Called when the camera becomes free, so a yielded owner can start again.
     private var freeHandlers: [() -> Void] = []
@@ -70,6 +74,8 @@ final class CameraArbiter {
             handingOff = false
             owner = nil
             webStreamConfirmed = false
+            nativeRequests = 0
+            nativeLive = 0
         }
         owner = requester
         return true
@@ -78,7 +84,11 @@ final class CameraArbiter {
     func release(_ requester: Owner) {
         guard owner == requester else { return }
         owner = nil
-        if requester == .webPage { webStreamConfirmed = false }
+        if requester == .webPage {
+            webStreamConfirmed = false
+            nativeRequests = 0
+            nativeLive = 0
+        }
         if !handingOff { noteIfFree() }
     }
 
@@ -93,6 +103,8 @@ final class CameraArbiter {
         }
         owner = .webPage
         webStreamConfirmed = false
+        nativeRequests = 0
+        nativeLive = 0
     }
 
     /// The page reports a native stream is actually running: now the web
@@ -102,8 +114,44 @@ final class CameraArbiter {
         webStreamConfirmed = true
     }
 
+    /// A media-off camera permission was granted or prompted. The matching
+    /// getUserMedia call will later report success or failure.
+    func noteNativeCameraRequest() {
+        guard owner == .webPage else { return }
+        nativeRequests += 1
+        webStreamConfirmed = true
+    }
+
+    func noteNativeStreamActive() {
+        guard owner == .webPage else { return }
+        nativeRequests = max(0, nativeRequests - 1)
+        nativeLive += 1
+        webStreamConfirmed = true
+    }
+
+    func noteNativeStreamFailed() {
+        guard owner == .webPage else { return }
+        nativeRequests = max(0, nativeRequests - 1)
+        releaseNativeIfIdle()
+    }
+
     func noteWebStreamStopped() {
         guard owner == .webPage else { return }
+        webStreamConfirmed = false
+        owner = nil
+        nativeRequests = 0
+        nativeLive = 0
+        noteIfFree()
+    }
+
+    func noteNativeStreamStopped() {
+        guard owner == .webPage else { return }
+        nativeLive = max(0, nativeLive - 1)
+        releaseNativeIfIdle()
+    }
+
+    private func releaseNativeIfIdle() {
+        guard owner == .webPage, nativeLive == 0, nativeRequests == 0 else { return }
         webStreamConfirmed = false
         owner = nil
         noteIfFree()

@@ -170,7 +170,7 @@ struct BrowserWebContainer: UIViewRepresentable {
                 // injected status ping, and a prompt the user allows still
                 // opens the camera. A denial is released when the app returns
                 // to the foreground and the camera authorization is denied.
-                CameraArbiter.shared.noteWebStreamActive()
+                CameraArbiter.shared.noteNativeCameraRequest()
             }
             if answer.requestCamera {
                 AVCaptureDevice.requestAccess(for: .video) { _ in }

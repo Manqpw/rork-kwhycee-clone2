@@ -120,6 +120,19 @@ struct CameraArbiterTests {
         #expect(arbiter.owner == nil)
     }
 
+    @Test func lateNativeFailureDoesNotDropANewerRequest() {
+        let arbiter = CameraArbiter()
+        arbiter.yieldToWebPage()
+        arbiter.noteNativeCameraRequest()
+        arbiter.noteNativeCameraRequest()
+        arbiter.noteNativeStreamFailed()
+        #expect(arbiter.owner == .webPage)
+        #expect(arbiter.webStreamConfirmed)
+        arbiter.noteNativeStreamActive()
+        arbiter.noteNativeStreamStopped()
+        #expect(arbiter.owner == nil)
+    }
+
     @Test func confirmingANativeYieldBlocksPreview() {
         let arbiter = CameraArbiter()
         arbiter.yieldToWebPage()

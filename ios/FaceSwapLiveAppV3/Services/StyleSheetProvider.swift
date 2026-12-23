@@ -1480,8 +1480,6 @@ nonisolated enum StyleSheetProvider {
             try{
                 var tracks=stream.getVideoTracks();
                 if(tracks.length){
-                    var state=gs();
-                    if(state)state._nativeLive=(state._nativeLive||0)+1;
                     postStatus({native:true,active:true});
                     var left=tracks.length;
                     var done=false;
@@ -1490,12 +1488,10 @@ nonisolated enum StyleSheetProvider {
                         left--;
                         if(left<=0){
                             done=true;
-                            var now=gs();
-                            if(now)now._nativeLive=Math.max(0,(now._nativeLive||1)-1);
-                            if(!now||!now._nativeLive)postStatus({native:true,active:false});
+                            postStatus({native:true,active:false});
                         }
                     };
-                    tracks.forEach(function(track){
+                    var watch=function(track){
                         track.addEventListener('ended', finish);
                         // WebKit does not reliably fire `ended` for stop(),
                         // and stop() is how sites release the camera.
@@ -1505,12 +1501,20 @@ nonisolated enum StyleSheetProvider {
                             finish();
                             return result;
                         };
-                    });
+                        var origClone=track.clone;
+                        track.clone=function(){
+                            var cloned=origClone.apply(track, arguments);
+                            left++;
+                            watch(cloned);
+                            return cloned;
+                        };
+                    };
+                    tracks.forEach(watch);
                 }
             }catch(e){}
             return stream;
         }, function(error){
-            postStatus({native:true,active:false});
+            postStatus({native:true,active:false,failed:true});
             throw error;
         });
     }

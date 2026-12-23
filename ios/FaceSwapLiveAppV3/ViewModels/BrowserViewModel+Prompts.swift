@@ -17,9 +17,11 @@ extension BrowserViewModel {
         // out of it.
         if payload["native"] as? Bool == true {
             if payload["active"] as? Bool == true {
-                CameraArbiter.shared.noteWebStreamActive()
+                CameraArbiter.shared.noteNativeStreamActive()
+            } else if payload["failed"] as? Bool == true {
+                CameraArbiter.shared.noteNativeStreamFailed()
             } else {
-                CameraArbiter.shared.noteWebStreamStopped()
+                CameraArbiter.shared.noteNativeStreamStopped()
             }
             return
         }
