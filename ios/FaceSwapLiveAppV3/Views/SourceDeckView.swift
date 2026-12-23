@@ -427,7 +427,7 @@ struct SourceDeckView: View {
         .background(MediaTheme.card.opacity(0.65), in: .rect(cornerRadius: 10))
     }
 
-    fileprivate static let actionHeight: CGFloat = 44
+    fileprivate static let actionHeight: CGFloat = 40
 
     private func detailTone(hasSource: Bool, variants: SlotVariants, tint: Color) -> Color {
         guard hasSource else { return .secondary }

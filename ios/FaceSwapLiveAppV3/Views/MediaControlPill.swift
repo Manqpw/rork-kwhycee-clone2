@@ -261,14 +261,14 @@ struct MediaControlPill: View {
                     .fill(viewModel.isMediaActive
                           ? Color.green.opacity(0.22)
                           : Color.white.opacity(0.08))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
 
                 Circle()
                     .strokeBorder(
                         viewModel.isMediaActive ? Color.green.opacity(0.65) : Color.white.opacity(0.18),
                         lineWidth: 1.2
                     )
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
 
                 Image(systemName: "power")
                     .font(.system(size: 14, weight: .bold))
@@ -298,14 +298,14 @@ struct MediaControlPill: View {
             ZStack {
                 Circle()
                     .fill(mood.fill)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
 
                 Circle()
                     .strokeBorder(
                         mood.tint.opacity(mood == .off || mood == .waiting ? 0.18 : 0.65),
                         lineWidth: 1.2
                     )
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
 
                 Image(systemName: "faceid")
                     .font(.system(size: 14, weight: .bold))
@@ -363,12 +363,12 @@ struct MediaControlPill: View {
             ZStack {
                 Circle()
                     .fill(fading ? Color.cyan.opacity(0.18) : Color.white.opacity(0.08))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
 
                 if fading {
                     Circle()
                         .strokeBorder(Color.cyan.opacity(0.55), lineWidth: 1.2)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                 }
 
                 Image(systemName: "forward.end.fill")
@@ -401,12 +401,12 @@ struct MediaControlPill: View {
             ZStack {
                 Circle()
                     .fill(busy ? Color.orange.opacity(0.20) : Color.white.opacity(0.08))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
 
                 if busy {
                     Circle()
                         .strokeBorder(Color.orange.opacity(0.6), lineWidth: 1.2)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                 }
 
                 Image(systemName: "arrow.triangle.2.circlepath")
@@ -459,7 +459,7 @@ struct MediaControlPill: View {
                 .lineLimit(1)
         }
         .foregroundStyle(isActive ? Color.cyan : .white.opacity(0.85))
-        .frame(width: 44, height: 44)
+        .frame(width: 40, height: 40)
         .background(
             isActive ? Color.cyan.opacity(0.22) : Color.white.opacity(0.08),
             in: .circle
@@ -607,12 +607,12 @@ struct MediaControlPill: View {
             ZStack {
                 Circle()
                     .fill(frozen ? Color.cyan.opacity(0.20) : Color.white.opacity(0.08))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
 
                 if frozen || eased {
                     Circle()
                         .strokeBorder(tint.opacity(0.6), lineWidth: 1.2)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 40, height: 40)
                 }
 
                 Image(systemName: frozen ? "snowflake" : "waveform.path")

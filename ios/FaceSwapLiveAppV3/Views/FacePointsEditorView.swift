@@ -18,6 +18,7 @@ struct FacePointsEditorView: View {
     @State private var baseZoom: CGFloat = 1
     @State private var basePan: CGSize = .zero
     @State private var showDiscardConfirm = false
+    @State private var lastHandleDragEndedAt: Date?
     @State private var drag: HandleDrag?
     @State private var comparing = false
     @State private var canvasSize: CGSize = .zero
@@ -240,7 +241,8 @@ struct FacePointsEditorView: View {
             .onEnded { value in
                 let downward = value.translation.height > 160
                     && value.translation.height > abs(value.translation.width) * 1.6
-                guard drag == nil, zoom < 1.15, downward else {
+                let justDraggedHandle = lastHandleDragEndedAt.map { Date().timeIntervalSince($0) < 0.25 } ?? false
+                guard drag == nil, !justDraggedHandle, zoom < 1.15, downward else {
                     basePan = pan
                     return
                 }
@@ -265,6 +267,7 @@ struct FacePointsEditorView: View {
             }
             .onEnded { _ in
                 drag = nil
+                lastHandleDragEndedAt = Date()
                 Haptics.snap()
             }
     }

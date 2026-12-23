@@ -342,15 +342,17 @@ struct BrowserContentView: View {
                         viewModel.behavior.settings.hideFloatingControls = false
                     }
                 } label: {
-                    Image(systemName: "eye")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .frame(width: 26, height: 26)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
-                        .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-                        .contentShape(Circle())
+                    ZStack {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                            .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+                            .frame(width: 26, height: 26)
+                        Image(systemName: "eye")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Show floating controls")

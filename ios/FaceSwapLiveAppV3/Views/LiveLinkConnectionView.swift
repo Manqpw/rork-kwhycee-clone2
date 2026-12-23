@@ -57,7 +57,7 @@ struct LiveLinkConnectionView: View {
             .animation(.spring(response: 0.35, dampingFraction: 0.86), value: tracking.mode)
         }
         .scrollDismissesKeyboard(.interactively)
-        .contentMargins(.bottom, 88, for: .scrollContent)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Live Link")
         .onAppear {
