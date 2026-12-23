@@ -125,6 +125,9 @@ final class PreviewViewModel {
         let epoch = captureEpoch
         sessionTask = Task { [weak self, captureService] in
             _ = await previous?.value
+            // A halt cancels this task before the flip or start runs. Do not
+            // open the camera again after the arbiter has handed it on.
+            guard !Task.isCancelled else { return }
             let result = await operation(captureService)
             guard let self else { return }
             // A halt that landed while this start was in flight already

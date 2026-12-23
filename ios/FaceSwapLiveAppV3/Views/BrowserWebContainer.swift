@@ -298,10 +298,6 @@ struct BrowserWebContainer: UIViewRepresentable {
             }
         }
 
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            CameraArbiter.shared.releaseWebPage()
-        }
-
         func webView(
             _ webView: WKWebView,
             createWebViewWith configuration: WKWebViewConfiguration,

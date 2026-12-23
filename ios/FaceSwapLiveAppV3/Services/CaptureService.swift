@@ -229,8 +229,14 @@ actor CaptureService {
 
     /// Flips between the front and back cameras.
     func switchPosition() -> CaptureAvailability {
+        guard !Task.isCancelled else { return .idle }
         position = (position == .front) ? .back : .front
-        return bringUp()
+        let result = bringUp()
+        if Task.isCancelled {
+            if session.isRunning { session.stopRunning() }
+            return .idle
+        }
+        return result
     }
 
     private static func ensurePermission() async -> Bool {
