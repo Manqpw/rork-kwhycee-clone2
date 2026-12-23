@@ -17,8 +17,26 @@ struct LiveLinkStillCard: View {
                     // A Replace or queue turn swaps the image under the same
                     // card, so identity — not a captured value — drives it.
                     .id(ObjectIdentifier(still.image))
+            } else {
+                emptyCard
             }
         }
+    }
+
+    private var emptyCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Front still", systemImage: "photo.fill")
+                .font(.caption.weight(.heavy))
+                .foregroundStyle(.secondary)
+            Text("Load a front still in My Media, then come back here to map the face.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .faceGlass(cornerRadius: 14)
+        .accessibilityIdentifier("live-link-still-empty")
     }
 
     /// The still tracking would draw right now: the page's feed slot first,

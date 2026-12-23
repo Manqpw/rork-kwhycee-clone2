@@ -11,6 +11,7 @@ import UIKit
 /// clock does not.
 enum StillRenderer {
     private static var longSideCap = StillRetarget.maxLongSide
+    private static var preferredCeiling = StillRetarget.maxLongSide
     /// Consecutive frames that ran over the frame budget. A single spike
     /// (a texture upload landing mid-frame, a GC pause) must not cost the
     /// feed its resolution — only a sustained overload does.
@@ -35,6 +36,14 @@ enum StillRenderer {
     /// Current working resolution cap on the long side, after any frame-budget
     /// step-downs.
     static var currentLongSideCap: Int { longSideCap }
+
+    /// Rear-camera document shots keep the higher long side; face mode stays at 1280.
+    static func preferDocumentDetail(_ document: Bool) {
+        let ceiling = document ? StillRetarget.documentLongSide : StillRetarget.maxLongSide
+        if longSideCap != ceiling {
+            longSideCap = ceiling
+        }
+    }
 
     /// Which render path is active on this device (`Metal GPU` vs `CPU fallback`).
     static var activeBackendName: String {

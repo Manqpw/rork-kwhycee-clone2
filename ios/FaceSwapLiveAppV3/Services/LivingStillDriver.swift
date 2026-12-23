@@ -114,6 +114,8 @@ final class LivingStillDriver {
             attached = false
         }
 
+        StillRenderer.preferDocumentDetail(viewModel.livingFeed?.facing == .back || viewModel.activeStreamFacing == .back)
+
         guard let still = activeStill(in: viewModel) else {
             let reason: String
             if !viewModel.isLiveStreamActive && viewModel.livingFeed == nil {
