@@ -108,6 +108,15 @@ struct CameraArbiterTests {
         #expect(!arbiter.acquire(.preview))
     }
 
+    @Test func confirmingANativeYieldBlocksPreview() {
+        let arbiter = CameraArbiter()
+        arbiter.yieldToWebPage()
+        arbiter.noteWebStreamActive()
+        #expect(arbiter.webStreamConfirmed)
+        #expect(!arbiter.acquire(.preview))
+        #expect(arbiter.owner == .webPage)
+    }
+
     @Test func everyStopHandlerForAnOwnerRuns() {
         let arbiter = CameraArbiter()
         var first = false

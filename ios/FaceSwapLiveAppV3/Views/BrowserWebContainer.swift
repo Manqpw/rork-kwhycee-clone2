@@ -156,15 +156,23 @@ struct BrowserWebContainer: UIViewRepresentable {
         ) {
             // Media off: WebKit will open the real camera, so in-app sessions
             // must release first. Media on: the shim answers and face tracking
-            // keeps the device. Either way the handler is invoked on this turn.
-            if viewModel?.isMediaActive != true {
-                CameraArbiter.shared.yieldToWebPage()
-            }
+            // keeps the device. A microphone-only request never takes the
+            // camera. Either way the handler is invoked on this turn.
             let answer = MediaCapturePermissionBroker.answer(
                 type: type,
                 camera: AVCaptureDevice.authorizationStatus(for: .video),
                 microphone: AVCaptureDevice.authorizationStatus(for: .audio)
             )
+            let needsCamera = type == .camera || type == .cameraAndMicrophone
+            if viewModel?.isMediaActive != true, needsCamera, answer.decision != .deny {
+                CameraArbiter.shared.yieldToWebPage()
+                // Native pages do not post the injected status ping, so the
+                // yield has to be confirmed here. Otherwise Preview treats a
+                // live WebKit camera as a stale claim and takes the device.
+                // A prompt the user later denies is released on the next
+                // navigation.
+                CameraArbiter.shared.noteWebStreamActive()
+            }
             if answer.requestCamera {
                 AVCaptureDevice.requestAccess(for: .video) { _ in }
             }

@@ -1012,6 +1012,12 @@ nonisolated final class SetupCameraHold: @unchecked Sendable {
         return self.epoch == epoch
     }
 
+    func currentEpoch() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return epoch
+    }
+
     func stopNow() {
         lock.lock()
         epoch += 1
@@ -1066,8 +1072,10 @@ nonisolated private enum TestClipRecording {
     static func record(deviceID: String, to outputURL: URL) async -> SetupService.TestClipResult? {
         // Never open a device the arbiter has not handed to setup: the
         // caller acquires, and a preempted scan must fail, not contend.
+        let claim = SetupCameraHold.shared.currentEpoch()
         let ownsCamera = await MainActor.run { CameraArbiter.shared.owner == .testClip }
         guard ownsCamera,
+              SetupCameraHold.shared.isCurrent(claim),
               let device = AVCaptureDevice(uniqueID: deviceID),
               let input = try? AVCaptureDeviceInput(device: device) else { return nil }
 
@@ -1083,7 +1091,18 @@ nonisolated private enum TestClipRecording {
         if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
         session.commitConfiguration()
 
-        let claim = SetupCameraHold.shared.attach(session, movie: movieOutput)
+        SetupCameraHold.shared.attach(session, movie: movieOutput)
+        // Preemption can land after the ownership check and before this
+        // attach. Re-read both the claim and the arbiter immediately before
+        // opening the camera, or a stale scan restarts the device.
+        let stillOwns = await MainActor.run {
+            CameraArbiter.shared.owner == .testClip && SetupCameraHold.shared.isCurrent(claim)
+        }
+        guard stillOwns else {
+            SetupCameraHold.shared.detach(session)
+            continuation.finish()
+            return nil
+        }
         session.startRunning()
         guard session.isRunning, SetupCameraHold.shared.isCurrent(claim) else {
             if session.isRunning { session.stopRunning() }

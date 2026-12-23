@@ -34,6 +34,9 @@ final class PreviewViewModel {
     private let captureService: CaptureService
     private var frameTask: Task<Void, Never>?
     private var sessionTask: Task<Void, Never>?
+    /// The last cancelled session task. A later start waits for it so a
+    /// cancelled `startRunning` cannot overlap the next session.
+    private var retiringTask: Task<Void, Never>?
     /// Bumped on every halt so a start that finishes after preemption cannot
     /// bring the camera back up or publish `.running`.
     private var captureEpoch = 0
@@ -92,6 +95,7 @@ final class PreviewViewModel {
     private func haltCaptureNow() {
         captureEpoch += 1
         sessionTask?.cancel()
+        retiringTask = sessionTask
         sessionTask = nil
         captureService.stopImmediately()
         availability = .idle
@@ -111,19 +115,22 @@ final class PreviewViewModel {
     /// Session changes queue behind one another so a fast double tap on the
     /// flip button cannot interleave two reconfigurations.
     private func runSession(_ operation: @escaping @Sendable (CaptureService) async -> CaptureAvailability) {
-        let previous = sessionTask
+        let previous = sessionTask ?? retiringTask
         let epoch = captureEpoch
         sessionTask = Task { [weak self, captureService] in
             _ = await previous?.value
             let result = await operation(captureService)
             guard let self else { return }
             // A halt that landed while this start was in flight already
-            // stopped the session. If the start won the race and came up
-            // afterwards, stop it again and leave the arbiter alone.
-            guard epoch == self.captureEpoch, !Task.isCancelled else {
-                captureService.stopImmediately()
+            // stopped the session. Do not stop again if a newer start has
+            // already brought the camera back up.
+            guard epoch == self.captureEpoch else {
+                if self.sessionTask == nil {
+                    captureService.stopImmediately()
+                }
                 return
             }
+            guard !Task.isCancelled else { return }
             self.availability = result
             // A failed start must not keep the camera slot: Preview would
             // block setup and tracking while showing only an error.
