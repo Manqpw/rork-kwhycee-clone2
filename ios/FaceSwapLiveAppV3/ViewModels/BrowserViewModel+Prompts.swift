@@ -84,10 +84,16 @@ extension BrowserViewModel {
                 }
             }
             isLiveStreamActive = active
-            if active {
-                CameraArbiter.shared.noteWebStreamActive()
-            } else if wasActive {
-                CameraArbiter.shared.noteWebStreamStopped()
+            // Injected status must not move a native camera claim. With media
+            // off, WebKit owns the device and never posts this ping; a delayed
+            // injected stop would otherwise release the page while it still
+            // holds the camera.
+            if isMediaActive {
+                if active {
+                    CameraArbiter.shared.noteWebStreamActive()
+                } else if wasActive {
+                    CameraArbiter.shared.noteWebStreamStopped()
+                }
             }
             // A live stream keeps the motion bridge running — its picture only
             // moves while real readings flow. A quiet page does not need it
