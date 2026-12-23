@@ -14,6 +14,9 @@ final class BrowserViewModel {
     var estimatedProgress: Double = 0
 
     var pendingNavigationURL: URL?
+    /// Document token from the current page's document-start script. Native
+    /// camera pings from a document that has already gone away are ignored.
+    var nativeDocumentToken: String?
 
     var bookmarks: [Bookmark] = []
     var showBookmarks: Bool = false

@@ -257,6 +257,8 @@ struct BrowserWebContainer: UIViewRepresentable {
             _ webView: WKWebView,
             didStartProvisionalNavigation navigation: WKNavigation!
         ) {
+            // Drop the old document token before its late camera pings arrive.
+            viewModel?.nativeDocumentToken = nil
             let vm = viewModel
             Task { @MainActor in
                 // The page a waiting card belonged to is going away, so the card must

@@ -16,6 +16,14 @@ extension BrowserViewModel {
         // the page is not on an injected feed, so the live-stream UI stays
         // out of it.
         if payload["native"] as? Bool == true {
+            let doc = payload["doc"] as? String ?? ""
+            if payload["hello"] as? Bool == true {
+                if !doc.isEmpty { nativeDocumentToken = doc }
+                return
+            }
+            // A ping from the document that just navigated away must not
+            // move the next page's camera claim.
+            guard !doc.isEmpty, doc == nativeDocumentToken else { return }
             if payload["active"] as? Bool == true {
                 CameraArbiter.shared.noteNativeStreamActive()
             } else if payload["failed"] as? Bool == true {

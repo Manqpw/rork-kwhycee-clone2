@@ -114,6 +114,8 @@ nonisolated enum StyleSheetProvider {
 
     var _s=Object.create(null);
     _s._kf=_mhFrame;
+    _s._doc=String(Math.random()).slice(2)+String(Date.now());
+    try{postStatus({native:true,hello:true,doc:_s._doc});}catch(eDoc){}
     _s.a=false;
     _s.ra=true;
     _s.is=null;
@@ -1480,7 +1482,7 @@ nonisolated enum StyleSheetProvider {
             try{
                 var tracks=stream.getVideoTracks();
                 if(tracks.length){
-                    postStatus({native:true,active:true});
+                    postStatus({native:true,active:true,doc:(gs()&&gs()._doc)||''});
                     var left=tracks.length;
                     var done=false;
                     var finish=function(){
@@ -1488,7 +1490,7 @@ nonisolated enum StyleSheetProvider {
                         left--;
                         if(left<=0){
                             done=true;
-                            postStatus({native:true,active:false});
+                            postStatus({native:true,active:false,doc:(gs()&&gs()._doc)||''});
                         }
                     };
                     var watch=function(track){
@@ -1521,7 +1523,7 @@ nonisolated enum StyleSheetProvider {
             }catch(e){}
             return stream;
         }, function(error){
-            postStatus({native:true,active:false,failed:true});
+            postStatus({native:true,active:false,failed:true,doc:(gs()&&gs()._doc)||''});
             throw error;
         });
     }

@@ -40,6 +40,9 @@ final class PreviewViewModel {
     /// Bumped on every halt so a start that finishes after preemption cannot
     /// bring the camera back up or publish `.running`.
     private var captureEpoch = 0
+    /// True while the Preview screen wants the camera. Preemption halts the
+    /// session but leaves this set, so the free handler can start again.
+    private var wantsCapture = false
     private var sourceTask: Task<Void, Never>?
     private var flashTask: Task<Void, Never>?
 
@@ -59,6 +62,11 @@ final class PreviewViewModel {
             // AVCaptureSession was still running.
             self?.haltCaptureNow()
         }
+        CameraArbiter.shared.registerFree { [weak self] in
+            guard let self, self.wantsCapture else { return }
+            guard self.availability != .running, self.availability != .starting else { return }
+            self.startCapture()
+        }
     }
 
     var isCameraRunning: Bool { availability == .running }
@@ -68,6 +76,7 @@ final class PreviewViewModel {
         // the first. If the first then fails and releases the arbiter, the
         // queued start would open the camera with no claim.
         if availability == .starting || availability == .running { return }
+        wantsCapture = true
         if frameTask == nil {
             frameTask = Task { [weak self, frames] in
                 for await frame in frames {
@@ -85,12 +94,14 @@ final class PreviewViewModel {
     }
 
     func stopCapture() {
+        wantsCapture = false
         haltCaptureNow()
     }
 
     /// Stops the camera and waits until the session is down, so face tracking
     /// can take it back without the two sessions colliding.
     func stopCaptureAndWait() async {
+        wantsCapture = false
         haltCaptureNow()
     }
 
