@@ -510,7 +510,6 @@ extension DeviceProfile {
         while p.name.contains("iPhone iPhone") {
             p.name = p.name.replacingOccurrences(of: "iPhone iPhone", with: "iPhone")
         }
-        if p.name == "iPhone" { p.name = "My iPhone" }
         while p.deviceHardware.modelName.contains("iPhone iPhone") {
             p.deviceHardware.modelName = p.deviceHardware.modelName
                 .replacingOccurrences(of: "iPhone iPhone", with: "iPhone")

@@ -427,9 +427,11 @@ final class FaceTrackingController {
     /// Network grant is picked up without a relaunch.
     func reprobeLocalNetwork() {
         guard mode == .secondPhone, isEnabled else { return }
-        // Only a denied or unknown grant needs a re-probe. Restarting a
-        // healthy listener on every foreground would drop the sender.
-        guard localNetworkPermission == .denied || localNetworkPermission == .unknown else { return }
+        // Only a denied grant needs a re-probe. `resetPipeline` puts the
+        // state back to unknown while a healthy listener is running, and
+        // restarting on that would drop the sender every time the app
+        // returns to the foreground.
+        guard localNetworkPermission == .denied else { return }
         localNetworkPermission = .unknown
         if isSourceRunning {
             stopSource()
