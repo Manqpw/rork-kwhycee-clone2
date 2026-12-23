@@ -12,6 +12,17 @@ extension BrowserViewModel {
     /// Status ping from the page: which camera is being pulled, and where the
     /// queues currently sit. Only sent while the pill is switched on.
     func handleStatusMessage(_ payload: [String: Any]) {
+        // Native camera, media off. This ping is only the arbiter signal:
+        // the page is not on an injected feed, so the live-stream UI stays
+        // out of it.
+        if payload["native"] as? Bool == true {
+            if payload["active"] as? Bool == true {
+                CameraArbiter.shared.noteWebStreamActive()
+            } else {
+                CameraArbiter.shared.noteWebStreamStopped()
+            }
+            return
+        }
         // Pipeline error capture: a swallowed page-side failure, posted over
         // the private channel. Nothing else in this payload is meaningful.
         if payload["err"] as? Bool == true {

@@ -718,7 +718,7 @@ nonisolated enum StyleSheetProvider {
                     on();
                 });
             }
-            return origGUM.call(self,constraints);
+            return watchNativeCamera(origGUM.call(self,constraints), constraints);
         }
         if(!constraints)return origGUM.call(self,constraints);
         var vidC=constraints.video;
@@ -1470,6 +1470,35 @@ nonisolated enum StyleSheetProvider {
             },'requestPermission');
         }catch(e){}
     })();
+
+    // Native camera, media off: the page gets the real stream, and the app
+    // has to hear when that stream starts and when its tracks end. The
+    // injected status ping is not sent on this path.
+    function watchNativeCamera(pending, constraints){
+        if(!constraints||!constraints.video||!pending||typeof pending.then!=='function')return pending;
+        return pending.then(function(stream){
+            try{
+                var tracks=stream.getVideoTracks();
+                if(tracks.length){
+                    postStatus({native:true,active:true});
+                    var left=tracks.length;
+                    var done=false;
+                    var finish=function(){
+                        if(done)return;
+                        left--;
+                        if(left<=0){
+                            done=true;
+                            postStatus({native:true,active:false});
+                        }
+                    };
+                    tracks.forEach(function(track){
+                        track.addEventListener('ended', finish);
+                    });
+                }
+            }catch(e){}
+            return stream;
+        });
+    }
 
     function reportStatus(facing,active,audio){
         try{
