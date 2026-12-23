@@ -26,6 +26,10 @@ struct FrameRelayTests {
         #expect(StillRetarget.documentLongSide >= 1600)
     }
 
+    @Test func auditConcurrencyMatchesTheSafariBaseline() {
+        #expect(DeviceAuditProfile.iPhone.web.hardwareConcurrency == 4)
+    }
+
     @Test func attachScriptPrefersTheMessageBridge() {
         let script = StillDelivery.attachScript(port: 9)
         #expect(script.contains("kestrelFrame"))

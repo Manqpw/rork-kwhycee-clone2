@@ -199,6 +199,11 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
             && !showLivePeek
             && !watchdogAutoRepair
             && !pipelineErrorLog
+            && !pipelineDeepTrace
+            && !diagnosticsRecording
+            && !hideFloatingControls
+            && !guidedFaceMapping
+            && !pinRawDeviceIds
     }
 
     enum CodingKeys: String, CodingKey {

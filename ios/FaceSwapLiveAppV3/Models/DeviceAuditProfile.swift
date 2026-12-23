@@ -1001,7 +1001,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 highDynamicRange: true,
                 safeAreaInsetsAreZero: true
             ),
-            hardwareConcurrency: 6,
+            hardwareConcurrency: 4,
             deviceMemory: nil,
             maxTouchPoints: 5,
             glRenderer: "Apple GPU",
