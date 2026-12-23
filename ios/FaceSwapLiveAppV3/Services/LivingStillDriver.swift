@@ -94,6 +94,7 @@ final class LivingStillDriver {
             trace(String(format: "draw: loop stopped — %d frames rendered this session", renderedFrames))
         }
         restoreIfNeeded()
+        FrameRelay.shared.clear()
         server.stop()
         isDrivingDrawFps = false
         isDriverRunning = false
@@ -241,6 +242,7 @@ final class LivingStillDriver {
         viewModel.livingPreview = picture
         guard let jpeg = picture.jpegData(compressionQuality: 0.72) else { return }
         lastJpegBytes = jpeg.count
+        FrameRelay.shared.publish(jpeg)
         server.start()
         server.publish(jpeg)
         attachIfNeeded()
@@ -311,7 +313,7 @@ final class LivingStillDriver {
             frameServerPort: server.port,
             frameServerHasClient: server.hasClient,
             frameServerClientCount: server.clientCount,
-            framesServedToPage: server.framesServedToPage,
+            framesServedToPage: max(server.framesServedToPage, FrameRelay.shared.framesServed),
             isWebViewAttached: attached,
             lastAttachResult: lastAttachResult,
             lastFeedPollAnswer: lastFeedPollAnswer,
@@ -443,7 +445,8 @@ final class LivingStillDriver {
     }
 
     private func attachIfNeeded() {
-        guard !attached, let port = server.port, let webView = viewModel?.webView else { return }
+        guard !attached, let webView = viewModel?.webView else { return }
+        let port = server.port ?? 0
         attached = true
         webView.evaluateJavaScript(StillDelivery.attachScript(port: port)) { [weak self] result, _ in
             Task { @MainActor in
@@ -452,7 +455,7 @@ final class LivingStillDriver {
                 if reply == "idle" {
                     self?.attached = false
                 } else {
-                    self?.trace("feed: frame server attached on port \(port)")
+                    self?.trace("feed: frame bridge attached")
                 }
             }
         }

@@ -23,7 +23,7 @@ enum StillRenderer {
     /// Over-budget frames in a row before the cap steps down.
     private static let overBudgetFramesToStep = 3
     /// The rungs the cap travels between: full detail down to the 256 px floor.
-    private static let capLadder: [Int] = [256, 324, 432, 576, StillRetarget.maxLongSide]
+    private static let capLadder: [Int] = [256, 324, 432, 576, 768, 960, StillRetarget.maxLongSide]
     private static var pipeline: (any MTLRenderPipelineState)?
     private static var device: (any MTLDevice)?
     private static var queue: (any MTLCommandQueue)?

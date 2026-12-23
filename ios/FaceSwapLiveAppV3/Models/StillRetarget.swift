@@ -46,7 +46,9 @@ nonisolated enum StillRetarget {
     static let bytesPerSlot = 6 * 1024 * 1024
 
     /// Longest side of the working picture.
-    static let maxLongSide = 768
+    /// Face-mode long side. Document mode uses `documentLongSide`.
+    static let maxLongSide = 1280
+    static let documentLongSide = 1920
 
     /// The page clock does not follow the phone's heat. Tracking does.
     static let followsHeat = false

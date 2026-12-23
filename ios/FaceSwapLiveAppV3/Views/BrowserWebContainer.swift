@@ -30,6 +30,11 @@ struct BrowserWebContainer: UIViewRepresentable {
         // if either handler is missing, so nothing depends on them being present.
         config.userContentController.add(context.coordinator, name: "fslPrompt")
         config.userContentController.add(context.coordinator, name: "fslStatus")
+        config.userContentController.addScriptMessageHandler(
+            context.coordinator,
+            contentWorld: .page,
+            name: FrameRelay.handlerName
+        )
 
         // The same document-start set updateUserScripts installs, built before
         // the web view exists, so the very first page load already carries the
@@ -108,6 +113,7 @@ struct BrowserWebContainer: UIViewRepresentable {
         let controller = webView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: "fslPrompt")
         controller.removeScriptMessageHandler(forName: "fslStatus")
+        controller.removeScriptMessageHandler(forName: FrameRelay.handlerName, contentWorld: .page)
         coordinator.progressObservation = nil
         coordinator.titleObservation = nil
         coordinator.urlObservation = nil
@@ -121,7 +127,7 @@ struct BrowserWebContainer: UIViewRepresentable {
     /// methods stay on the main actor and touch the view model directly. The
     /// navigation lifecycle hooks still defer their view-model work by one turn,
     /// which is the ordering the rest of the browser was built against.
-    class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+    class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKDownloadDelegate {
         /// Held weakly so the bridge and the browser never keep each other alive
         /// in a loop. The view model is owned by the screen that hosts this web
         /// view; the bridge is owned by the web view's configuration.
@@ -302,6 +308,23 @@ struct BrowserWebContainer: UIViewRepresentable {
                 vm?.motionEasedLevel = 0
                 vm?.resetInjectSessionForNewDocument()
                 CameraArbiter.shared.releaseWebPage()
+            }
+        }
+
+        func userContentController(
+            _ userContentController: WKUserContentController,
+            didReceive message: WKScriptMessage,
+            replyHandler: @escaping @MainActor (Any?, String?) -> Void
+        ) {
+            guard message.name == FrameRelay.handlerName else {
+                replyHandler(nil, "unknown handler")
+                return
+            }
+            let requested = (message.body as? [String: Any])?["seq"] as? Int ?? 0
+            if let reply = FrameRelay.shared.reply(after: requested) {
+                replyHandler(reply, nil)
+            } else {
+                replyHandler(nil, "no frame")
             }
         }
 

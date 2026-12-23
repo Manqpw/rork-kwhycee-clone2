@@ -19,11 +19,29 @@ nonisolated enum StillDelivery {
         var lay=s&&s._lv&&s._lv.lay;
         var img=lay&&lay.img;
         if(!img)return 'idle';
+        if(lay.bridge===1)return 'live';
         if(img.src&&img.src.indexOf('127.0.0.1:')>=0)return 'live';
         img.onload=null;
         img.onerror=null;
         lay.live=1;
         if(lay.rig)lay.rig.live=1;
+        var handler=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.kestrelFrame;
+        if(handler&&handler.postMessage){
+            lay.bridge=1;
+            lay.bridgeSeq=0;
+            var pull=function(){
+                if(lay.bridge!==1)return;
+                handler.postMessage({seq:lay.bridgeSeq||0}).then(function(reply){
+                    if(!reply||!reply.b64)return;
+                    lay.bridgeSeq=reply.seq||lay.bridgeSeq;
+                    img.src='data:image/jpeg;base64,'+reply.b64;
+                }).catch(function(){});
+            };
+            if(lay.bridgeTimer)clearInterval(lay.bridgeTimer);
+            lay.bridgeTimer=setInterval(pull,33);
+            pull();
+            return 'armed';
+        }
         img.src='http://127.0.0.1:\(port)/s.jpg';
         return 'armed';
         }catch(e){return 'idle';}
@@ -42,6 +60,8 @@ nonisolated enum StillDelivery {
         var img=lay&&lay.img;
         if(!img||!lay.src)return 'idle';
         lay.live=0;
+        lay.bridge=0;
+        if(lay.bridgeTimer){clearInterval(lay.bridgeTimer);lay.bridgeTimer=null;}
         if(lay.rig)lay.rig.live=0;
         if(img.src===lay.src)return 'still';
         img.onload=null;
