@@ -33,7 +33,11 @@ struct FrameRelayTests {
     @Test func attachScriptPrefersTheMessageBridge() {
         let script = StillDelivery.attachScript(port: 9)
         #expect(script.contains("kestrelFrame"))
+        #expect(script.contains("s._kf"))
         #expect(script.contains("data:image/jpeg;base64"))
+        #expect(script.contains("if(!9)return 'idle';") == false)
+        let waiting = StillDelivery.attachScript(port: 0)
+        #expect(waiting.contains("if(!0)return 'idle';"))
         #expect(!StillDelivery.mentionsFaceData(script))
     }
 }

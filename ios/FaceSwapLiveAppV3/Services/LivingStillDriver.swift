@@ -448,6 +448,9 @@ final class LivingStillDriver {
 
     private func attachIfNeeded() {
         guard !attached, let webView = viewModel?.webView else { return }
+        // Port 0 means the loopback listener is not ready. The bridge can
+        // still arm without it; the attach script returns idle if neither
+        // path is available, and the next tick tries again.
         let port = server.port ?? 0
         attached = true
         webView.evaluateJavaScript(StillDelivery.attachScript(port: port)) { [weak self] result, _ in

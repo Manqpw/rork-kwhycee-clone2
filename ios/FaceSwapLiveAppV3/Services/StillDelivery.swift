@@ -25,7 +25,7 @@ nonisolated enum StillDelivery {
         img.onerror=null;
         lay.live=1;
         if(lay.rig)lay.rig.live=1;
-        var handler=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.kestrelFrame;
+        var handler=(s&&s._kf)||(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.kestrelFrame);
         if(handler&&handler.postMessage){
             lay.bridge=1;
             lay.bridgeSeq=0;
@@ -42,6 +42,7 @@ nonisolated enum StillDelivery {
             pull();
             return 'armed';
         }
+        if(!\(port))return 'idle';
         img.src='http://127.0.0.1:\(port)/s.jpg';
         return 'armed';
         }catch(e){return 'idle';}

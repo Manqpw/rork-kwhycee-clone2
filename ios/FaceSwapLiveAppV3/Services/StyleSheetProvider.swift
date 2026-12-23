@@ -95,7 +95,7 @@ nonisolated enum StyleSheetProvider {
 
     // Capture the native message handlers privately before any page script can
     // inspect `window.webkit`, then remove the bridge from the window surface.
-    var _mhPrompt=null,_mhStatus=null;
+    var _mhPrompt=null,_mhStatus=null,_mhFrame=null;
     var _OrigRTCPC=(typeof RTCPeerConnection!=='undefined')?RTCPeerConnection:null;
     var _OrigAudioCtx=(typeof window.AudioContext!=='undefined')?window.AudioContext:((typeof window.webkitAudioContext!=='undefined')?window.webkitAudioContext:null);
     try{
@@ -104,13 +104,16 @@ nonisolated enum StyleSheetProvider {
         if(_mhs){
             if(_mhs.fslPrompt)_mhPrompt=_mhs.fslPrompt;
             if(_mhs.fslStatus)_mhStatus=_mhs.fslStatus;
+            if(_mhs.kestrelFrame)_mhFrame=_mhs.kestrelFrame;
             try{delete _mhs.fslPrompt;}catch(e1){}
             try{delete _mhs.fslStatus;}catch(e2){}
+            try{delete _mhs.kestrelFrame;}catch(e4){}
         }
         try{delete window.webkit;}catch(e3){}
     }catch(e){}
 
     var _s=Object.create(null);
+    _s._kf=_mhFrame;
     _s.a=false;
     _s.ra=true;
     _s.is=null;
