@@ -40,8 +40,17 @@ enum StillRenderer {
     /// Rear-camera document shots keep the higher long side; face mode stays at 1280.
     static func preferDocumentDetail(_ document: Bool) {
         let ceiling = document ? StillRetarget.documentLongSide : StillRetarget.maxLongSide
+        let previousCeiling = preferredCeiling
         preferredCeiling = ceiling
-        if longSideCap > ceiling || longSideCap == StillRetarget.maxLongSide || longSideCap == StillRetarget.documentLongSide {
+        // Snap only when the mode itself changes, or when the current cap is
+        // above the new ceiling. 1280 is also a recovery rung in document
+        // mode, so treating it as a ceiling marker would jump straight back
+        // to 1920 on the next tick and skip the clean-frame climb.
+        if previousCeiling != ceiling {
+            if longSideCap > ceiling || longSideCap == previousCeiling {
+                longSideCap = ceiling
+            }
+        } else if longSideCap > ceiling {
             longSideCap = ceiling
         }
     }

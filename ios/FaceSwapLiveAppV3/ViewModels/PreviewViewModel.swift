@@ -104,6 +104,12 @@ final class PreviewViewModel {
     }
 
     func switchPosition() {
+        // A flip restarts the session. If preemption already took the camera,
+        // do not bring Preview back up underneath the new owner.
+        guard CameraArbiter.shared.owner == .preview || CameraArbiter.shared.acquire(.preview) else {
+            availability = .failed("Another camera session is using the device.")
+            return
+        }
         runSession { service in await service.switchPosition() }
     }
 

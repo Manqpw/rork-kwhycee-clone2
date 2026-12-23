@@ -166,12 +166,14 @@ struct BrowserWebContainer: UIViewRepresentable {
             let needsCamera = type == .camera || type == .cameraAndMicrophone
             if viewModel?.isMediaActive != true, needsCamera, answer.decision != .deny {
                 CameraArbiter.shared.yieldToWebPage()
-                // Native pages do not post the injected status ping, so the
-                // yield has to be confirmed here. Otherwise Preview treats a
-                // live WebKit camera as a stale claim and takes the device.
-                // A prompt the user later denies is released on the next
-                // navigation.
-                CameraArbiter.shared.noteWebStreamActive()
+                // A grant means WebKit is about to open the real camera, and
+                // native pages never post the injected status ping. Confirm
+                // the claim so Preview cannot treat it as stale. A prompt is
+                // left unconfirmed: the user may deny it, and the next
+                // navigation releases either claim.
+                if answer.decision == .grant {
+                    CameraArbiter.shared.noteWebStreamActive()
+                }
             }
             if answer.requestCamera {
                 AVCaptureDevice.requestAccess(for: .video) { _ in }

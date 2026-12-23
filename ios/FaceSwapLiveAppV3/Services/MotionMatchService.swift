@@ -540,12 +540,14 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
         lock.lock()
         samples = []
         previous = nil
-        let cancelledBeforeRun = cancelled
-        lock.unlock()
-        guard !cancelledBeforeRun else { throw NSError(domain: "fsl.motion", code: 3) }
-        session.startRunning()
-        lock.lock()
         if cancelled {
+            lock.unlock()
+            throw NSError(domain: "fsl.motion", code: 3)
+        }
+        // Hold the lock across `startRunning` so `stop()` cannot slip in
+        // after the cancel check and before the camera actually opens.
+        session.startRunning()
+        if cancelled || !session.isRunning {
             lock.unlock()
             if session.isRunning { session.stopRunning() }
             throw NSError(domain: "fsl.motion", code: 3)
@@ -564,10 +566,9 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
     func stop() {
         lock.lock()
         cancelled = true
-        let wasRunning = running
         running = false
         lock.unlock()
-        if wasRunning || session.isRunning {
+        if session.isRunning {
             session.stopRunning()
         }
     }

@@ -1033,6 +1033,17 @@ nonisolated final class SetupCameraHold: @unchecked Sendable {
             session?.stopRunning()
         }
     }
+
+    /// Starts the session only while this claim is still the live one. The
+    /// lock covers the epoch check and `startRunning`, so preemption cannot
+    /// land between them and let a stale scan reopen the camera.
+    func startIfCurrent(_ claim: Int, session: AVCaptureSession) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard epoch == claim else { return false }
+        session.startRunning()
+        return session.isRunning
+    }
 }
 
 // MARK: - Test clip
@@ -1103,8 +1114,7 @@ nonisolated private enum TestClipRecording {
             continuation.finish()
             return nil
         }
-        session.startRunning()
-        guard session.isRunning, SetupCameraHold.shared.isCurrent(claim) else {
+        guard SetupCameraHold.shared.startIfCurrent(claim, session: session) else {
             if session.isRunning { session.stopRunning() }
             SetupCameraHold.shared.detach(session)
             continuation.finish()
