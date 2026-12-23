@@ -73,6 +73,13 @@ struct CameraArbiterTests {
         #expect(stopped)
         #expect(arbiter.owner == .webPage)
     }
+
+    @Test func setupCannotStealPreview() {
+        let arbiter = CameraArbiter()
+        #expect(arbiter.acquire(.preview))
+        #expect(!arbiter.acquireSetup())
+        #expect(arbiter.owner == .preview)
+    }
 }
 
 struct LivingStillsAvailabilityTests {

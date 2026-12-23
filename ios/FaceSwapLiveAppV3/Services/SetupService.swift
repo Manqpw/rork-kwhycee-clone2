@@ -246,7 +246,9 @@ final class SetupService {
         ]
         var supportedPresetNames: [String] = []
         let tempSession = AVCaptureSession()
-        if let input = try? AVCaptureDeviceInput(device: device) {
+        let setupHeld = CameraArbiter.shared.acquireSetup()
+        defer { if setupHeld { CameraArbiter.shared.releaseSetup() } }
+        if setupHeld, let input = try? AVCaptureDeviceInput(device: device) {
             tempSession.beginConfiguration()
             if tempSession.canAddInput(input) {
                 tempSession.addInput(input)
@@ -495,6 +497,8 @@ final class SetupService {
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + ".mov")
         let deviceID = device.uniqueID
+        guard CameraArbiter.shared.acquireSetup() else { return nil }
+        defer { CameraArbiter.shared.releaseSetup() }
         return await withTimeout(.seconds(5)) {
             await TestClipRecording.record(deviceID: deviceID, to: outputURL)
         } ?? nil

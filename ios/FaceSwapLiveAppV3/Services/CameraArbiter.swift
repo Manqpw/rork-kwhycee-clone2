@@ -65,4 +65,9 @@ final class CameraArbiter {
     func releaseWebPage() {
         release(.webPage)
     }
+
+    /// Setup scans and clip tests share the lowest priority.
+    func acquireSetup() -> Bool { acquire(.testClip) }
+
+    func releaseSetup() { release(.testClip) }
 }
