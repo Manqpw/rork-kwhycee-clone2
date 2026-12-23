@@ -27,6 +27,11 @@ A session is **not** injected just because media is “on”. The three debug bu
 | K-00 stock Safari baseline | **Done, on `main`** | `baselines/baseline-ios27.3-iphone17.json` |
 | Measured findings | **Done** | `docs/k00-measured-findings.md` |
 | Sprint 1 code (K-36, K-12, K-31, K-30, K-10, K-21 note) | **Written, not device-verified** | PR #2 branch; iOS tests not run in this environment |
+| Sprint 1 leftover: SetupService under arbiter | **Coded** | `acquireSetup()` on preset probe and clip record |
+| Sprint 2 bridge + long side | **Coded, not device-verified** | `FrameRelay` + `kestrelFrame`; face 1280 / doc 1920 |
+| Sprint 3 route honesty | **Partial** | injected vs served; feed poll carries live + owned |
+| Sprint 4 concurrency | **Coded from baseline** | `hardwareConcurrency` 4. Language/screen still unconfirmed |
+| Sprint 6 hygiene | **Partial** | unused Config / LivingStillPreview / DebugOverlay removed; pre-upgrade flags extended |
 | Merge of `main` into Sprint 1 | **Done locally** | one simple add/add on `docs/KESTREL-PLAN.md` |
 
 ### Baseline locks (use these, not the old guesses)

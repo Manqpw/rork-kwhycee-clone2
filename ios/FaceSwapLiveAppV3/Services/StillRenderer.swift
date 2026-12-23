@@ -24,7 +24,7 @@ enum StillRenderer {
     /// Over-budget frames in a row before the cap steps down.
     private static let overBudgetFramesToStep = 3
     /// The rungs the cap travels between: full detail down to the 256 px floor.
-    private static let capLadder: [Int] = [256, 324, 432, 576, 768, 960, StillRetarget.maxLongSide]
+    private static let capLadder: [Int] = [256, 324, 432, 576, 768, 960, StillRetarget.maxLongSide, StillRetarget.documentLongSide]
     private static var pipeline: (any MTLRenderPipelineState)?
     private static var device: (any MTLDevice)?
     private static var queue: (any MTLCommandQueue)?
@@ -40,7 +40,8 @@ enum StillRenderer {
     /// Rear-camera document shots keep the higher long side; face mode stays at 1280.
     static func preferDocumentDetail(_ document: Bool) {
         let ceiling = document ? StillRetarget.documentLongSide : StillRetarget.maxLongSide
-        if longSideCap != ceiling {
+        preferredCeiling = ceiling
+        if longSideCap > ceiling || longSideCap == StillRetarget.maxLongSide || longSideCap == StillRetarget.documentLongSide {
             longSideCap = ceiling
         }
     }
@@ -81,15 +82,15 @@ enum StillRenderer {
             // Well inside the budget, the cap climbs back toward full detail
             // one rung at a time. A transient spike can therefore cost a
             // moment of sharpness, never a permanent one.
-            if longSideCap < StillRetarget.maxLongSide, milliseconds < StillRetarget.maxFrameMilliseconds * 0.6 {
+            if longSideCap < preferredCeiling, milliseconds < StillRetarget.maxFrameMilliseconds * 0.6 {
                 cleanStreak += 1
                 if cleanStreak >= Self.cleanFramesPerRung {
                     cleanStreak = 0
                     // Climb the same ladder the step-down descended, so the
                     // cap never rests between the rungs both directions use.
                     longSideCap = min(
-                        StillRetarget.maxLongSide,
-                        Self.capLadder.first { $0 > longSideCap } ?? StillRetarget.maxLongSide
+                        preferredCeiling,
+                        Self.capLadder.first { $0 > longSideCap } ?? preferredCeiling
                     )
                     PipelineTrace.emit(
                         String(format: "kernel: render steady well inside budget — long side recovered to %d px", longSideCap)
