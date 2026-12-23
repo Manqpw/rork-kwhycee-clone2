@@ -510,13 +510,19 @@ final class SetupService {
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + ".mov")
         let deviceID = device.uniqueID
-        guard CameraArbiter.shared.acquireSetup() else { return nil }
+        // `testDevice` already holds the setup claim while it records. Taking
+        // it again and releasing it here would drop the camera before that
+        // device test finishes.
+        let alreadyHeld = CameraArbiter.shared.owner == .testClip
+        if !alreadyHeld {
+            guard CameraArbiter.shared.acquireSetup() else { return nil }
+        }
         defer {
             // Stop the clip session before the claim is released. A timeout
             // cancels the recording task, and the camera must be down before
             // anyone else is allowed to open it.
             SetupCameraHold.shared.stopNow()
-            CameraArbiter.shared.releaseSetup()
+            if !alreadyHeld { CameraArbiter.shared.releaseSetup() }
         }
         return await withTimeout(.seconds(5)) {
             await TestClipRecording.record(deviceID: deviceID, to: outputURL)

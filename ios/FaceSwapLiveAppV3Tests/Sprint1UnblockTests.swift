@@ -91,6 +91,13 @@ struct CameraArbiterTests {
         #expect(arbiter.owner == nil)
     }
 
+    @Test func secondTestClipClientIsRefused() {
+        let arbiter = CameraArbiter()
+        #expect(arbiter.acquire(.testClip))
+        #expect(!arbiter.acquire(.testClip))
+        #expect(arbiter.owner == .testClip)
+    }
+
     @Test func setupCannotStealPreview() {
         let arbiter = CameraArbiter()
         #expect(arbiter.acquire(.preview))

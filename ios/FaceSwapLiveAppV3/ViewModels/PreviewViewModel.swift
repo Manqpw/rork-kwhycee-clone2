@@ -64,7 +64,9 @@ final class PreviewViewModel {
         }
         CameraArbiter.shared.registerFree { [weak self] in
             guard let self, self.wantsCapture else { return }
-            guard self.availability != .running, self.availability != .starting else { return }
+            // Only an idle preview was stopped by preemption. A failed,
+            // denied, or missing camera must stay on its error screen.
+            guard self.availability == .idle else { return }
             self.startCapture()
         }
     }

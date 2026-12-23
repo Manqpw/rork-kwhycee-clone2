@@ -64,6 +64,11 @@ final class CameraArbiter {
     /// handler. Returns false when a same-or-higher owner already holds it.
     @discardableResult
     func acquire(_ requester: Owner) -> Bool {
+        if let current = owner, current == requester, requester == .testClip {
+            // Setup and Motion Match share this owner. A second client must
+            // not open the camera while the first still holds it.
+            return false
+        }
         if let current = owner, current != requester {
             let staleWebYield = current == .webPage && !webStreamConfirmed
             if current.priority >= requester.priority && !staleWebYield {
