@@ -78,6 +78,7 @@ struct ContentView: View {
         }
         .onAppear {
             livingStill.start(viewModel: browserViewModel, tracking: faceTracking)
+            browserViewModel.applyBehaviorSettings()
         }
         .onChange(of: browserViewModel.behavior.settings.faceTrackingHaptics, initial: true) { _, on in
             faceTracking.isHapticsEnabled = on
@@ -94,6 +95,12 @@ struct ContentView: View {
         .accessibilityIdentifier(profileManager.hasActiveProfile && hasSelectedProfile ? "main-app" : "device-profiles")
         .onChange(of: scenePhase, initial: true) { _, phase in
             faceTracking.isForeground = phase == .active
+            HostTelemetryHub.shared.record(
+                .lifecycle,
+                code: "scene",
+                message: "Scene phase changed",
+                fields: ["phase": "\(phase)"]
+            )
             if phase == .active {
                 faceTracking.reprobeLocalNetwork()
                 // A camera prompt the user denied never opens a stream, and

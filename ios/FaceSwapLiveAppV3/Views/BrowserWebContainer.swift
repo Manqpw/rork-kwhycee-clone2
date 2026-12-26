@@ -35,6 +35,14 @@ struct BrowserWebContainer: UIViewRepresentable {
             contentWorld: .page,
             name: FrameRelay.handlerName
         )
+        if viewModel.behavior.settings.hostLinuxHarnessEnabled {
+            config.userContentController.add(
+                context.coordinator,
+                contentWorld: .defaultClient,
+                name: HostTelemetryClientScript.handlerName
+            )
+            config.userContentController.addUserScript(HostTelemetryClientScript.documentStart)
+        }
 
         // The same document-start set updateUserScripts installs, built before
         // the web view exists, so the very first page load already carries the
@@ -45,6 +53,10 @@ struct BrowserWebContainer: UIViewRepresentable {
         }
 
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.isInspectable = BrowserDiagnosticPolicy.resolved(
+            linuxHarnessEnabled: viewModel.behavior.settings.hostLinuxHarnessEnabled,
+            port: viewModel.behavior.settings.hostDiagnosticsPort
+        ).allowWebInspection
         webView.customUserAgent = StyleSheetProvider.safariUserAgent(for: viewModel.behavior.audit)
         webView.uiDelegate = context.coordinator
         webView.navigationDelegate = context.coordinator
@@ -114,6 +126,10 @@ struct BrowserWebContainer: UIViewRepresentable {
         controller.removeScriptMessageHandler(forName: "fslPrompt")
         controller.removeScriptMessageHandler(forName: "fslStatus")
         controller.removeScriptMessageHandler(forName: FrameRelay.handlerName, contentWorld: .page)
+        controller.removeScriptMessageHandler(
+            forName: HostTelemetryClientScript.handlerName,
+            contentWorld: .defaultClient
+        )
         coordinator.progressObservation = nil
         coordinator.titleObservation = nil
         coordinator.urlObservation = nil
@@ -178,6 +194,16 @@ struct BrowserWebContainer: UIViewRepresentable {
             if answer.requestMicrophone {
                 AVCaptureDevice.requestAccess(for: .audio) { _ in }
             }
+            HostTelemetryHub.shared.record(
+                .web,
+                code: "media_permission",
+                message: "Media capture permission broker",
+                fields: [
+                    "type": "\(type.rawValue)",
+                    "decision": String(describing: answer.decision),
+                    "host": origin.host ?? "",
+                ]
+            )
             decisionHandler(MediaCapturePermissionBroker.wkDecision(answer.decision))
         }
 
@@ -280,6 +306,12 @@ struct BrowserWebContainer: UIViewRepresentable {
                 // device. The claim drops in `didCommit`, once the old
                 // document is actually gone.
             }
+            HostTelemetryHub.shared.record(
+                .web,
+                code: "nav_provisional",
+                message: "Provisional navigation",
+                fields: ["url": webView.url?.absoluteString ?? ""]
+            )
         }
 
         func webViewDidClose(_ webView: WKWebView) {
@@ -290,6 +322,12 @@ struct BrowserWebContainer: UIViewRepresentable {
             // The previous document is gone, so its camera claim goes with it.
             // Release on this turn, before the new page can ask again.
             CameraArbiter.shared.releaseWebPage()
+            HostTelemetryHub.shared.record(
+                .web,
+                code: "nav_commit",
+                message: "Navigation committed",
+                fields: ["url": webView.url?.absoluteString ?? ""]
+            )
             let vm = viewModel
             Task { @MainActor in
                 // Earliest point the new document really exists. Anything that
@@ -313,6 +351,12 @@ struct BrowserWebContainer: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            HostTelemetryHub.shared.record(
+                .web,
+                code: "nav_finish",
+                message: "Navigation finished",
+                fields: ["url": webView.url?.absoluteString ?? ""]
+            )
             let vm = viewModel
             Task { @MainActor in
                 // A rebuild deferred out of the loading window installs now,
@@ -369,6 +413,17 @@ struct BrowserWebContainer: UIViewRepresentable {
                     vm?.handlePromptMessage(payload)
                 case "fslStatus":
                     vm?.handleStatusMessage(payload)
+                case HostTelemetryClientScript.handlerName:
+                    let code = payload["code"] as? String ?? "client"
+                    HostTelemetryHub.shared.record(
+                        .harness,
+                        code: code,
+                        message: "Client-world telemetry",
+                        fields: [
+                            "href": payload["href"] as? String ?? "",
+                            "ts": "\(payload["ts"] ?? "")",
+                        ]
+                    )
                 default:
                     break
                 }

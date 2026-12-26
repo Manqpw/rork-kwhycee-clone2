@@ -43,6 +43,10 @@ final class CameraArbiter {
     /// camera or the yielded owner would start again underneath the new one.
     private var handingOff = false
 
+    private func log(_ code: String, _ message: String, fields: [String: String]? = nil) {
+        HostTelemetryHub.shared.record(.camera, code: code, message: message, fields: fields)
+    }
+
     func registerStop(_ owner: Owner, handler: @escaping () -> Void) {
         stopHandlers[owner, default: []].append(handler)
     }
@@ -83,12 +87,14 @@ final class CameraArbiter {
             nativeLive = 0
         }
         owner = requester
+        log("acquire", "Camera acquired", fields: ["owner": requester.rawValue])
         return true
     }
 
     func release(_ requester: Owner) {
         guard owner == requester else { return }
         owner = nil
+        log("release", "Camera released", fields: ["owner": requester.rawValue])
         if requester == .webPage {
             webStreamConfirmed = false
             nativeRequests = 0
@@ -110,6 +116,7 @@ final class CameraArbiter {
         webStreamConfirmed = false
         nativeRequests = 0
         nativeLive = 0
+        log("yield_web", "Yielded to web page")
     }
 
     /// The page reports a native stream is actually running: now the web
@@ -170,4 +177,15 @@ final class CameraArbiter {
     func acquireSetup() -> Bool { acquire(.testClip) }
 
     func releaseSetup() { release(.testClip) }
+
+    /// Read-only snapshot for host-side Linux harness HTTP export.
+    func telemetrySnapshot() -> [String: String] {
+        [
+            "owner": owner?.rawValue ?? "nil",
+            "webStreamConfirmed": webStreamConfirmed ? "1" : "0",
+            "nativeRequests": "\(nativeRequests)",
+            "nativeLive": "\(nativeLive)",
+            "handingOff": handingOff ? "1" : "0",
+        ]
+    }
 }

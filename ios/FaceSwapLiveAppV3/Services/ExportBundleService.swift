@@ -40,7 +40,8 @@ final class ExportBundleService {
         pipelineEvents: [PipelineEvent] = [],
         pipelineTraces: [PipelineEvent] = [],
         liveLinkSnapshot: LiveLinkDiagnosticsSnapshot? = nil,
-        injectionTimeline: [InjectionStageEvent] = []
+        injectionTimeline: [InjectionStageEvent] = [],
+        hostTelemetry: [HostTelemetryEvent] = []
     ) async -> URL? {
         isExporting = true
 
@@ -77,7 +78,8 @@ final class ExportBundleService {
             pipelineEvents: pipelineEvents,
             pipelineTraces: pipelineTraces,
             liveLinkSnapshot: liveLinkSnapshot,
-            injectionTimeline: injectionTimeline
+            injectionTimeline: injectionTimeline,
+            hostTelemetry: hostTelemetry.isEmpty ? nil : hostTelemetry
         )
 
         let encoder = JSONEncoder()

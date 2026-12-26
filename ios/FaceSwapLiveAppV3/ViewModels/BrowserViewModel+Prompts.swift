@@ -19,6 +19,12 @@ extension BrowserViewModel {
             let doc = payload["doc"] as? String ?? ""
             if payload["hello"] as? Bool == true {
                 if !doc.isEmpty { nativeDocumentToken = doc }
+                HostTelemetryHub.shared.record(
+                    .native,
+                    code: "doc_hello",
+                    message: "Native document hello",
+                    fields: ["doc": doc]
+                )
                 return
             }
             // A ping from the document that just navigated away must not
@@ -26,10 +32,13 @@ extension BrowserViewModel {
             guard !doc.isEmpty, doc == nativeDocumentToken else { return }
             if payload["active"] as? Bool == true {
                 CameraArbiter.shared.noteNativeStreamActive()
+                HostTelemetryHub.shared.record(.native, code: "stream_active", message: "Native stream active", fields: ["doc": doc])
             } else if payload["failed"] as? Bool == true {
                 CameraArbiter.shared.noteNativeStreamFailed()
+                HostTelemetryHub.shared.record(.native, code: "stream_failed", message: "Native stream failed", fields: ["doc": doc])
             } else {
                 CameraArbiter.shared.noteNativeStreamStopped()
+                HostTelemetryHub.shared.record(.native, code: "stream_stop", message: "Native stream stopped", fields: ["doc": doc])
             }
             return
         }

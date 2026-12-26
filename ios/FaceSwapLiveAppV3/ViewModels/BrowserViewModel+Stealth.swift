@@ -132,8 +132,14 @@ extension BrowserViewModel {
     /// uses at document start, so a live update can never land differently.
     func applyBehaviorSettings() {
         pipelineLog.deepTraceEnabled = behavior.settings.isDeepTraceActive
+        let policy = BrowserDiagnosticPolicy.resolved(
+            linuxHarnessEnabled: behavior.settings.hostLinuxHarnessEnabled,
+            port: behavior.settings.hostDiagnosticsPort
+        )
+        HostTelemetryHub.shared.applyPolicy(policy)
         updateUserScripts()
         if let webView {
+            webView.isInspectable = policy.allowWebInspection
             // The version is settable, so the request header has to follow it too.
             // Leaving it behind would let the header and the page's own answers
             // name two different versions.

@@ -399,6 +399,15 @@ struct DeviceMatchedMediaSections: View {
             .disabled(!settings.wrappedValue.diagnosticsRecording)
 
             MediaRow(
+                title: "Linux host harness (experimental)",
+                detail: "Enables WKWebView CDP inspection, unified-log telemetry (filter subsystem app.rork.kwhyceelive), JSONL ring buffer, and read-only HTTP on port \(settings.wrappedValue.hostDiagnosticsPort). Pair with pymobiledevice3 on a tethered PC. Production builds stay TestFlight-safe when off."
+            ) {
+                Toggle("", isOn: settings.hostLinuxHarnessEnabled)
+                    .labelsHidden()
+                    .tint(MediaTheme.accent)
+            }
+
+            MediaRow(
                 title: "Constraint log & site history",
                 detail: "Keeps what each site asked for and what it got."
             ) {

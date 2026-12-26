@@ -1074,7 +1074,8 @@ struct DiagnosticsView: View {
                             pipelineTraces: viewModel.pipelineLog.traces,
                             liveLinkSnapshot: LiveLinkDiagnosticsEvaluator
                                 .snapshot(tracking: tracking, viewModel: viewModel),
-                            injectionTimeline: viewModel.injectionTimeline.events
+                            injectionTimeline: viewModel.injectionTimeline.events,
+                            hostTelemetry: HostTelemetryHub.shared.ring
                         )
                     }
                 } label: {

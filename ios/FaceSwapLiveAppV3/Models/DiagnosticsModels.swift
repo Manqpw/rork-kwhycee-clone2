@@ -352,6 +352,8 @@ nonisolated struct DebugBundle: Codable, Sendable {
     /// Injection timeline steps, oldest first. Optional with a default so
     /// bundles from older builds still decode.
     var injectionTimeline: [InjectionStageEvent]?
+    /// Host-side JSONL ring captured at export time (`HostTelemetryHub`).
+    var hostTelemetry: [HostTelemetryEvent]?
 
     init(
         exportDate: Date = Date(),
@@ -368,7 +370,8 @@ nonisolated struct DebugBundle: Codable, Sendable {
         pipelineEvents: [PipelineEvent] = [],
         pipelineTraces: [PipelineEvent] = [],
         liveLinkSnapshot: LiveLinkDiagnosticsSnapshot? = nil,
-        injectionTimeline: [InjectionStageEvent]? = nil
+        injectionTimeline: [InjectionStageEvent]? = nil,
+        hostTelemetry: [HostTelemetryEvent]? = nil
     ) {
         self.exportDate = exportDate
         self.exportDateText = exportDateText
@@ -385,5 +388,6 @@ nonisolated struct DebugBundle: Codable, Sendable {
         self.pipelineTraces = pipelineTraces
         self.liveLinkSnapshot = liveLinkSnapshot
         self.injectionTimeline = injectionTimeline
+        self.hostTelemetry = hostTelemetry
     }
 }
