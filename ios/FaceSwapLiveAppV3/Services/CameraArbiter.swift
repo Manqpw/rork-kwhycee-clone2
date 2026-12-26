@@ -71,11 +71,13 @@ final class CameraArbiter {
         if let current = owner, current == requester, requester == .testClip {
             // Setup and Motion Match share this owner. A second client must
             // not open the camera while the first still holds it.
+            log("acquire_refuse", "Camera acquire refused", fields: ["owner": requester.rawValue, "held": current.rawValue])
             return false
         }
         if let current = owner, current != requester {
             let staleWebYield = current == .webPage && !webStreamConfirmed
             if current.priority >= requester.priority && !staleWebYield {
+                log("acquire_refuse", "Camera acquire refused", fields: ["owner": requester.rawValue, "held": current.rawValue])
                 return false
             }
             handingOff = true
@@ -124,6 +126,7 @@ final class CameraArbiter {
     func noteWebStreamActive() {
         guard owner == .webPage else { return }
         webStreamConfirmed = true
+        log("web_stream", "Web stream confirmed")
     }
 
     /// A media-off camera permission was granted or prompted. The matching
@@ -132,6 +135,7 @@ final class CameraArbiter {
         guard owner == .webPage else { return }
         nativeRequests += 1
         webStreamConfirmed = true
+        log("native_request", "Native camera request noted", fields: ["pending": "\(nativeRequests)"])
     }
 
     func noteNativeStreamActive() {
@@ -139,11 +143,13 @@ final class CameraArbiter {
         nativeRequests = max(0, nativeRequests - 1)
         nativeLive += 1
         webStreamConfirmed = true
+        log("native_live", "Native stream live", fields: ["live": "\(nativeLive)"])
     }
 
     func noteNativeStreamFailed() {
         guard owner == .webPage else { return }
         nativeRequests = max(0, nativeRequests - 1)
+        log("native_fail", "Native stream failed", fields: ["pending": "\(nativeRequests)"])
         releaseNativeIfIdle()
     }
 
@@ -153,12 +159,14 @@ final class CameraArbiter {
         owner = nil
         nativeRequests = 0
         nativeLive = 0
+        log("web_stop", "Web stream stopped")
         noteIfFree()
     }
 
     func noteNativeStreamStopped() {
         guard owner == .webPage else { return }
         nativeLive = max(0, nativeLive - 1)
+        log("native_stop", "Native stream stopped", fields: ["live": "\(nativeLive)"])
         releaseNativeIfIdle()
     }
 

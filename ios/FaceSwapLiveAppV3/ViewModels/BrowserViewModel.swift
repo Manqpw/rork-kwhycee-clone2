@@ -503,10 +503,20 @@ final class BrowserViewModel {
         for script in currentUserScripts() {
             controller.addUserScript(script)
         }
+        // Page-world set is atomic. The harness probe lives in `.defaultClient`
+        // and must be put back after every teardown or the next document is silent.
+        reinstallHostClientProbeIfNeeded()
         pipelineLog.addTrace(
             site: currentURL?.host() ?? "",
             "scripts: rebuilt document-start set (\(controller.userScripts.count) atomic injection)"
         )
+    }
+
+    /// Tears the document-start set down so the isolated harness probe can
+    /// leave with it. Page-world sources are unchanged.
+    func dropHostClientProbe() {
+        installedScriptFingerprint = nil
+        updateUserScripts()
     }
 
     /// Runs a rebuild that was deferred because a navigation was in flight.

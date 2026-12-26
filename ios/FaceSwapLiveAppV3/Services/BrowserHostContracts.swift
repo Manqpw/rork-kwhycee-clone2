@@ -18,12 +18,16 @@ nonisolated struct BrowserDiagnosticPolicy: Sendable, Equatable {
     /// TCP port for `/health` and `/v1/*` when `serveHostDiagnosticsHTTP` is on.
     var hostDiagnosticsPort: UInt16
 
+    /// Mirror the ring and MetricKit payloads into Documents for USB pull.
+    var persistHostFiles: Bool
+
     static let production = BrowserDiagnosticPolicy(
         emitUnifiedLog: true,
         retainRingBuffer: true,
         allowWebInspection: false,
         serveHostDiagnosticsHTTP: false,
-        hostDiagnosticsPort: 8765
+        hostDiagnosticsPort: 8765,
+        persistHostFiles: false
     )
 
     static let linuxHarness = BrowserDiagnosticPolicy(
@@ -31,13 +35,14 @@ nonisolated struct BrowserDiagnosticPolicy: Sendable, Equatable {
         retainRingBuffer: true,
         allowWebInspection: true,
         serveHostDiagnosticsHTTP: true,
-        hostDiagnosticsPort: 8765
+        hostDiagnosticsPort: 8765,
+        persistHostFiles: true
     )
 
     static func resolved(linuxHarnessEnabled: Bool, port: UInt16) -> BrowserDiagnosticPolicy {
         guard linuxHarnessEnabled else { return .production }
         var policy = BrowserDiagnosticPolicy.linuxHarness
-        if port != 0 { policy.hostDiagnosticsPort = port }
+        if (1024...65535).contains(Int(port)) { policy.hostDiagnosticsPort = port }
         return policy
     }
 }

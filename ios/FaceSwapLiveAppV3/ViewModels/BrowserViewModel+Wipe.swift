@@ -111,18 +111,28 @@ extension BrowserViewModel {
             return
         }
         isFetchingConstraintLogs = true
-        webView.evaluateJavaScript(StyleSheetProvider.constraintLogReadScript) { [weak self] result, _ in
-            Task { @MainActor [weak self] in
-                guard let self else {
-                    completion?()
-                    return
-                }
-                self.isFetchingConstraintLogs = false
-                defer { completion?() }
-                guard let jsonStr = result as? String,
-                      let data = jsonStr.data(using: .utf8),
-                      let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-                      !entries.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            guard let self else {
+                completion?()
+                return
+            }
+            let evaluated = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.constraintLogReadScript
+            )
+            self.isFetchingConstraintLogs = false
+            defer { completion?() }
+            let jsonStr: String?
+            switch evaluated {
+            case .success(let text):
+                jsonStr = text
+            case .failure:
+                return
+            }
+            guard let jsonStr,
+                  let data = jsonStr.data(using: .utf8),
+                  let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+                  !entries.isEmpty else { return }
 
                 let profileName = self.activeProfile?.name ?? "Unknown"
                 let logEntries = entries.map { entry -> ConstraintLogEntry in
@@ -156,10 +166,9 @@ extension BrowserViewModel {
                     )
                 }
 
-                if self.behavior.settings.isConstraintHistoryActive {
-                    self.constraintLog.addEntries(logEntries)
-                    self.siteHistory.addEntries(siteEntries)
-                }
+            if self.behavior.settings.isConstraintHistoryActive {
+                self.constraintLog.addEntries(logEntries)
+                self.siteHistory.addEntries(siteEntries)
             }
         }
     }

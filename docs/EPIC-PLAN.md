@@ -106,9 +106,10 @@ Bugbot's last full-branch review reported no bugs. Device proof is still open.
       >3× median). Do not restore the old 2.42 s fallback.
 - [ ] K-36 re-audit WKWebView on device: `uiDelegate`, inline playback,
       default data store, Bonjour plist, `kestrelFrame` in the page world.
-- [x] Linux host harness (experimental): `HostTelemetryHub`, LAN HTTP,
-      `isInspectable`, Settings toggle, `docs/LINUX-HARNESS.md`. Device
-      proof: pymobiledevice3 syslog + CDP + `curl :8765/v1/status`.
+- [~] Linux host harness (experimental): telemetry hub, isolated client-world
+      probe, USB HTTP/control, Documents pull, Settings toggle + port,
+      `docs/LINUX-HARNESS.md`. Device proof still open: syslog + CDP +
+      `curl :8765/v1/status` + `window.__kestrelHostProbe === undefined`.
 
 ## Phase 2 — Frame bridge and capture bank (Sprint 2)
 

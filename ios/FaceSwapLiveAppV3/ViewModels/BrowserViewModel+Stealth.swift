@@ -137,9 +137,17 @@ extension BrowserViewModel {
             port: behavior.settings.hostDiagnosticsPort
         )
         HostTelemetryHub.shared.applyPolicy(policy)
+        registerHostHarnessBridges()
         updateUserScripts()
         if let webView {
             webView.isInspectable = policy.allowWebInspection
+            reinstallHostClientProbeIfNeeded()
+            let probePresent = webView.configuration.userContentController.userScripts.contains {
+                $0.source.contains(HostHarnessAttachment.probeMarker)
+            }
+            if !policy.allowWebInspection, probePresent {
+                dropHostClientProbe()
+            }
             // The version is settable, so the request header has to follow it too.
             // Leaving it behind would let the header and the page's own answers
             // name two different versions.

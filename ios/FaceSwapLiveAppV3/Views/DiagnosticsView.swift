@@ -51,6 +51,7 @@ struct DiagnosticsView: View {
                 audioRouteSection
             }
             group("Logs & export") {
+                hostTelemetrySection
                 constraintLogSection
                 siteHistorySection
                 exportBundleSection
@@ -1040,6 +1041,34 @@ struct DiagnosticsView: View {
                 .font(.caption.monospaced())
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+        }
+    }
+
+    // MARK: - Host telemetry
+
+    private var hostTelemetrySection: some View {
+        sectionCard("Host telemetry", icon: "dot.radiowaves.left.and.right", sectionID: "host") {
+            let events = HostTelemetryHub.shared.ring.suffix(12).reversed()
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(HostTelemetryHub.shared.ring.count) events in the ring. USB pull: Documents/kestrel-host/")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if events.isEmpty {
+                    Text("No host events yet.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(events)) { event in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(event.cat) · \(event.code)")
+                                .font(.caption.weight(.semibold).monospaced())
+                            Text(event.msg)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
         }
     }
 

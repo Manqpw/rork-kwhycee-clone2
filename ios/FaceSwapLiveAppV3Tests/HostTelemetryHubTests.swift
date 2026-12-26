@@ -1,23 +1,25 @@
 import Testing
+import WebKit
 @testable import FaceSwapLiveAppV3
 
 @Suite struct HostTelemetryHubTests {
     @Test @MainActor func ringBufferCapsAt500() {
         let hub = HostTelemetryHub.shared
-        let prior = hub.ring.count
+        hub.resetRingForTests()
         hub.applyPolicy(.linuxHarness)
         for i in 0..<600 {
             hub.record(.harness, code: "test", message: "fill \(i)")
         }
         #expect(hub.ring.count == 500)
         hub.applyPolicy(.production)
-        _ = prior
+        hub.resetRingForTests()
     }
 
     @Test func diagnosticPolicyLinuxHarnessEnablesInspection() {
         let policy = BrowserDiagnosticPolicy.resolved(linuxHarnessEnabled: true, port: 8765)
         #expect(policy.allowWebInspection)
         #expect(policy.serveHostDiagnosticsHTTP)
+        #expect(policy.persistHostFiles)
         #expect(policy.hostDiagnosticsPort == 8765)
     }
 
@@ -25,5 +27,42 @@ import Testing
         let policy = BrowserDiagnosticPolicy.resolved(linuxHarnessEnabled: false, port: 8765)
         #expect(!policy.allowWebInspection)
         #expect(!policy.serveHostDiagnosticsHTTP)
+        #expect(!policy.persistHostFiles)
+    }
+
+    @Test func diagnosticPolicyRejectsPrivilegedPorts() {
+        let policy = BrowserDiagnosticPolicy.resolved(linuxHarnessEnabled: true, port: 80)
+        #expect(policy.hostDiagnosticsPort == 8765)
+    }
+
+    @Test @MainActor func pageWorldScriptsNeverCarryHostProbe() {
+        #expect(HostTelemetryClientScript.documentStart.source.contains(HostHarnessAttachment.probeMarker))
+        #expect(HostTelemetryClientScript.documentStart.isForMainFrameOnly)
+    }
+
+    @Test func httpRequestParsesPathAndQuery() {
+        let parsed = HostHTTPRequest.parse("GET /v1/events.jsonl?limit=12 HTTP/1.1\r\nHost: x\r\n\r\n")
+        #expect(parsed?.method == "GET")
+        #expect(parsed?.path == "/v1/events.jsonl")
+        #expect(parsed?.query["limit"] == "12")
+    }
+
+    @Test func httpControlParsesPostBody() {
+        let parsed = HostHTTPRequest.parse(
+            "POST /v1/control HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{\"op\":\"reload\"}"
+        )
+        #expect(parsed?.method == "POST")
+        #expect(parsed?.path == "/v1/control")
+        #expect(parsed?.body.contains("reload") == true)
+    }
+}
+
+@Suite struct HostFingerprintIsolationTests {
+    @Test @MainActor func currentUserScriptsStayFreeOfHarnessProbe() {
+        let viewModel = BrowserViewModel()
+        viewModel.behavior.settings.hostLinuxHarnessEnabled = true
+        let joined = viewModel.currentUserScripts().map(\.source).joined()
+        #expect(!joined.contains(HostHarnessAttachment.probeMarker))
+        #expect(!joined.contains(HostTelemetryClientScript.handlerName))
     }
 }

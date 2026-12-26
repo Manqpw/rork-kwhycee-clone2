@@ -63,6 +63,7 @@ struct BrowserWebContainer: UIViewRepresentable {
         webView.allowsBackForwardNavigationGestures = true
         webView.isOpaque = true
         context.coordinator.webView = webView
+        context.coordinator.hostHarnessAttached = viewModel.behavior.settings.hostLinuxHarnessEnabled
         viewModel.webView = webView
 
         // Each observation captures the coordinator weakly and rebinds it to a
@@ -112,6 +113,15 @@ struct BrowserWebContainer: UIViewRepresentable {
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
+        let enabled = viewModel.behavior.settings.hostLinuxHarnessEnabled
+        if context.coordinator.hostHarnessAttached != enabled {
+            HostHarnessAttachment.sync(
+                on: webView,
+                enabled: enabled,
+                handler: context.coordinator
+            )
+            context.coordinator.hostHarnessAttached = enabled
+        }
         if let url = viewModel.pendingNavigationURL {
             viewModel.pendingNavigationURL = nil
             webView.load(URLRequest(url: url))
@@ -158,6 +168,7 @@ struct BrowserWebContainer: UIViewRepresentable {
         var loadingObservation: NSKeyValueObservation?
         var canGoBackObservation: NSKeyValueObservation?
         var canGoForwardObservation: NSKeyValueObservation?
+        var hostHarnessAttached = false
 
         init(viewModel: BrowserViewModel) {
             self.viewModel = viewModel
@@ -348,6 +359,48 @@ struct BrowserWebContainer: UIViewRepresentable {
                 webView.load(navigationAction.request)
             }
             return nil
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            didFail navigation: WKNavigation!,
+            withError error: Error
+        ) {
+            HostTelemetryHub.shared.record(
+                .web,
+                code: "nav_fail",
+                message: "Navigation failed",
+                fields: [
+                    "url": webView.url?.absoluteString ?? "",
+                    "error": error.localizedDescription,
+                ]
+            )
+        }
+
+        func webView(
+            _ webView: WKWebView,
+            didFailProvisionalNavigation navigation: WKNavigation!,
+            withError error: Error
+        ) {
+            HostTelemetryHub.shared.record(
+                .web,
+                code: "nav_fail_provisional",
+                message: "Provisional navigation failed",
+                fields: [
+                    "url": webView.url?.absoluteString ?? "",
+                    "error": error.localizedDescription,
+                ]
+            )
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            HostTelemetryHub.shared.record(
+                .web,
+                code: "web_process_terminate",
+                message: "Web content process terminated",
+                fields: ["url": webView.url?.absoluteString ?? ""]
+            )
+            webView.reload()
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
