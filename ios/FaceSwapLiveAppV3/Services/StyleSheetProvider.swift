@@ -5170,6 +5170,30 @@ nonisolated enum StyleSheetProvider {
         constraintLogScript(drain: true)
     }
 
+    /// Drops only the rows already copied into the app. A row that finishes
+    /// between peek and drain stays for the next harvest.
+    static func constraintLogDrainScript(timestamps: [Double]) -> String {
+        let stamps = timestamps.map { String($0) }.joined(separator: ",")
+        return """
+        (function(){
+        var s=\(fslStateAccessorJS);
+        if(!s||!s._constraintLog)return '[]';
+        var stamps=[\(stamps)];
+        var keep=[];
+        for(var i=0;i<s._constraintLog.length;i++){
+            var e=s._constraintLog[i];
+            var drop=false;
+            for(var j=0;j<stamps.length;j++){
+                if(e.timestamp===stamps[j]){drop=true;break;}
+            }
+            if(!drop)keep.push(e);
+        }
+        s._constraintLog=keep;
+        return JSON.stringify(keep.length);
+        })();
+        """
+    }
+
     private static func constraintLogScript(drain: Bool) -> String {
         let drainJS = drain ? "s._constraintLog=keep;" : ""
         return """

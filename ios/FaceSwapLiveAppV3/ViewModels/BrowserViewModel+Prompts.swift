@@ -30,8 +30,13 @@ extension BrowserViewModel {
                 return
             }
             // A ping from the document that just navigated away must not
-            // move the next page's camera claim.
-            guard !doc.isEmpty, doc == nativeDocumentToken else { return }
+            // move the next page's camera claim. Iframe getUserMedia uses its
+            // own `_doc`; those lifecycle pings still own the camera.
+            if isMainFrame {
+                guard !doc.isEmpty, doc == nativeDocumentToken else { return }
+            } else {
+                guard !doc.isEmpty else { return }
+            }
             if payload["active"] as? Bool == true {
                 CameraArbiter.shared.noteNativeStreamActive()
                 HostTelemetryHub.shared.record(.native, code: "stream_active", message: "Native stream active", fields: ["doc": doc])

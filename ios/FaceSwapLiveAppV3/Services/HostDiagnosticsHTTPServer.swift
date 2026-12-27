@@ -20,8 +20,10 @@ final class HostDiagnosticsHTTPServer {
         do {
             let params = NWParameters.tcp
             params.allowLocalEndpointReuse = true
+            // Loopback only. USB `usbmux forward` reaches this port on the
+            // phone. LAN peers cannot reload or navigate the browser.
+            params.requiredInterfaceType = .loopback
             let listener = try NWListener(using: params, on: nwPort)
-            listener.service = NWListener.Service(type: "_kestrelhost._tcp")
             listener.stateUpdateHandler = { state in
                 if case .failed(let error) = state {
                     Task { @MainActor [weak self] in

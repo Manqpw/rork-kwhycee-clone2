@@ -165,7 +165,13 @@ final class CameraArbiter {
 
     func noteNativeStreamStopped() {
         guard owner == .webPage else { return }
-        nativeLive = max(0, nativeLive - 1)
+        if nativeLive > 0 {
+            nativeLive -= 1
+        } else {
+            // Stop arrived without a matching active ping. Drop the pending
+            // request so the claim cannot stick after the page released.
+            nativeRequests = max(0, nativeRequests - 1)
+        }
         log("native_stop", "Native stream stopped", fields: ["live": "\(nativeLive)"])
         releaseNativeIfIdle()
     }

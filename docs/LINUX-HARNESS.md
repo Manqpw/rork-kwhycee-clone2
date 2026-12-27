@@ -79,12 +79,10 @@ pymobiledevice3 apps pull app.rork.kwhyceelive Documents/kestrel-host ./kestrel-
 
 Files: `events.jsonl`, `status.json`, MetricKit `mx-*.json`.
 
-## LAN HTTP (same Wi‑Fi as phone)
+## LAN HTTP
 
-```bash
-curl -s "http://<iphone-lan-ip>:8765/health"
-curl -s "http://<iphone-lan-ip>:8765/v1/status" | jq .
-```
+The listener binds to loopback only. Use the USB forward above. A Wi-Fi
+peer cannot reach `/v1/control`.
 
 ## Per-process packet capture
 

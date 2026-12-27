@@ -14,6 +14,10 @@ extension BrowserViewModel {
     private static let reloadCooldown: TimeInterval = 600
 
     /// The page is going away: its status answers and health belonged to it.
+    func bumpPipelineDocumentGeneration() {
+        pipelineDocumentGeneration += 1
+    }
+
     func notePipelinePageChange() {
         lastStatusAt = nil
         lastHealth = nil
@@ -75,6 +79,7 @@ extension BrowserViewModel {
 
     /// One heartbeat. Asks the page for its own health and repairs silently.
     private func runPipelineWatchdogTick() {
+        guard !watchdogTickRunning else { return }
         guard behavior.settings.watchdogAutoRepair else { return }
         guard isMediaActive, hasSource, let webView else {
             pipelineRepairStreak = 0
@@ -88,14 +93,16 @@ extension BrowserViewModel {
         guard pendingPrompt == nil, !isLoading,
               UIApplication.shared.applicationState == .active else { return }
         pollPictureGuard(webView)
-        let arrived = pageArrivedAt
+        let generation = pipelineDocumentGeneration
+        watchdogTickRunning = true
         Task { @MainActor [weak self] in
+            defer { self?.watchdogTickRunning = false }
             guard let self else { return }
             let evaluated = await SafeScriptBridge.evaluateJSON(
                 webView,
                 script: StyleSheetProvider.pipelineHealthScript
             )
-            guard self.pageArrivedAt == arrived, self.webView === webView, !self.isLoading else { return }
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView, !self.isLoading else { return }
             let raw: String
             switch evaluated {
             case .success(let text):
@@ -180,7 +187,7 @@ extension BrowserViewModel {
                 live,
                 script: StyleSheetProvider.repairHooksScript
             )
-            guard self.pageArrivedAt == arrived, self.webView === live, !self.isLoading else { return }
+            guard self.pipelineDocumentGeneration == generation, self.webView === live, !self.isLoading else { return }
             let outcome: String
             switch repaired {
             case .success(let text):
@@ -206,14 +213,14 @@ extension BrowserViewModel {
     private func pollPictureGuard(_ webView: WKWebView) {
         let site = currentURL?.host() ?? ""
         let pref = PictureGuard.preferredIndex(for: site, in: pictureFixMemory)
-        let arrived = pageArrivedAt
+        let generation = pipelineDocumentGeneration
         Task { @MainActor [weak self] in
             guard let self else { return }
             let evaluated = await SafeScriptBridge.evaluateJSON(
                 webView,
                 script: StyleSheetProvider.pictureGuardPeekScript(preferredStep: pref)
             )
-            guard self.pageArrivedAt == arrived, self.webView === webView else { return }
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
             let result: String?
             switch evaluated {
             case .success(let text):
@@ -222,11 +229,7 @@ extension BrowserViewModel {
                 return
             }
             guard let readout = PictureGuard.parse(result, site: site) else { return }
-            _ = await SafeScriptBridge.evaluateJSON(
-                webView,
-                script: StyleSheetProvider.pictureGuardAckScript
-            )
-            guard self.pageArrivedAt == arrived, self.webView === webView else { return }
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
             for event in readout.events {
                 self.pictureEvents.append(event)
                 if let fix = event.fixedBy {
@@ -240,6 +243,11 @@ extension BrowserViewModel {
             if self.pictureEvents.count > 50 {
                 self.pictureEvents.removeFirst(self.pictureEvents.count - 50)
             }
+            _ = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.pictureGuardAckScript
+            )
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
             guard readout.exhausted, readout.events.contains(where: { !$0.recovered }) else { return }
             if let at = self.pictureReloadPending[site], Date().timeIntervalSince(at) < 60 {
                 self.pictureReloadPending.removeValue(forKey: site)

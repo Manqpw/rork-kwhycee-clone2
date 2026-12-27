@@ -169,7 +169,6 @@ struct BrowserWebContainer: UIViewRepresentable {
         var canGoBackObservation: NSKeyValueObservation?
         var canGoForwardObservation: NSKeyValueObservation?
         var hostHarnessAttached = false
-        var tokenHeldForFailedProvisional: String?
 
         init(viewModel: BrowserViewModel) {
             self.viewModel = viewModel
@@ -295,11 +294,9 @@ struct BrowserWebContainer: UIViewRepresentable {
             _ webView: WKWebView,
             didStartProvisionalNavigation navigation: WKNavigation!
         ) {
-            // Drop the old document token before its late camera pings arrive.
-            // A failed provisional load leaves the current page on screen, so
-            // the token is restored in `didFailProvisionalNavigation`.
-            tokenHeldForFailedProvisional = viewModel?.nativeDocumentToken
-            viewModel?.nativeDocumentToken = nil
+            // Keep the current document token until commit. A provisional load
+            // can fail and leave this page on screen, still sending camera pings.
+            viewModel?.bumpPipelineDocumentGeneration()
             let vm = viewModel
             Task { @MainActor in
                 // The page a waiting card belonged to is going away, so the card must
@@ -337,7 +334,7 @@ struct BrowserWebContainer: UIViewRepresentable {
             // The previous document is gone, so its camera claim goes with it.
             // Release on this turn, before the new page can ask again.
             CameraArbiter.shared.releaseWebPage()
-            tokenHeldForFailedProvisional = nil
+            viewModel?.nativeDocumentToken = nil
             HostTelemetryHub.shared.record(
                 .web,
                 code: "nav_commit",
@@ -396,10 +393,6 @@ struct BrowserWebContainer: UIViewRepresentable {
                     "error": error.localizedDescription,
                 ]
             )
-            if viewModel?.nativeDocumentToken == nil {
-                viewModel?.nativeDocumentToken = tokenHeldForFailedProvisional
-            }
-            tokenHeldForFailedProvisional = nil
         }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

@@ -390,6 +390,10 @@ final class BrowserViewModel {
     /// liveness — otherwise every page transition reads as `live=0` and can
     /// trip a repair.
     var pageArrivedAt: Date?  // used by +Pipeline
+    /// Bumped synchronously when a navigation starts, so in-flight JS reads
+    /// can tell the document changed before the deferred page-change task.
+    var pipelineDocumentGeneration: Int = 0
+    var watchdogTickRunning = false
 
     /// Latest native snapshot of the page, for the tiny look-in. Captured
     /// with the web view's own snapshot API, which the page cannot observe.

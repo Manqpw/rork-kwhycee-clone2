@@ -120,8 +120,10 @@ extension BrowserViewModel {
                 webView,
                 script: StyleSheetProvider.constraintLogPeekScript
             )
-            self.isFetchingConstraintLogs = false
-            defer { completion?() }
+            defer {
+                self?.isFetchingConstraintLogs = false
+                completion?()
+            }
             let jsonStr: String?
             switch evaluated {
             case .success(let text):
@@ -133,9 +135,10 @@ extension BrowserViewModel {
                   let data = jsonStr.data(using: .utf8),
                   let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
                   !entries.isEmpty else { return }
+            let stamps = entries.compactMap { $0["timestamp"] as? Double }
             _ = await SafeScriptBridge.evaluateJSON(
                 webView,
-                script: StyleSheetProvider.constraintLogDrainScript
+                script: StyleSheetProvider.constraintLogDrainScript(timestamps: stamps)
             )
 
                 let profileName = self.activeProfile?.name ?? "Unknown"
