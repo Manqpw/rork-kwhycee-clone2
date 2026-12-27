@@ -211,10 +211,13 @@ extension BrowserViewModel {
     /// step that fixed the site, and runs the last-resort reload the page
     /// cannot run itself. A notice only appears when even that fails.
     private func pollPictureGuard(_ webView: WKWebView) {
+        guard !pictureGuardPollRunning else { return }
         let site = currentURL?.host() ?? ""
         let pref = PictureGuard.preferredIndex(for: site, in: pictureFixMemory)
         let generation = pipelineDocumentGeneration
+        pictureGuardPollRunning = true
         Task { @MainActor [weak self] in
+            defer { self?.pictureGuardPollRunning = false }
             guard let self else { return }
             let evaluated = await SafeScriptBridge.evaluateJSON(
                 webView,
@@ -245,7 +248,7 @@ extension BrowserViewModel {
             }
             _ = await SafeScriptBridge.evaluateJSON(
                 webView,
-                script: StyleSheetProvider.pictureGuardAckScript
+                script: StyleSheetProvider.pictureGuardAckScript(count: readout.events.count)
             )
             guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
             guard readout.exhausted, readout.events.contains(where: { !$0.recovered }) else { return }

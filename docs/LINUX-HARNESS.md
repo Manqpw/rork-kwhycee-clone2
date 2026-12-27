@@ -10,7 +10,7 @@ The probe script and `hostTelemetry` handler live in `WKContentWorld.defaultClie
 
 - Developer Mode on, device unlocked and trusted
 - Settings → Apps → Safari → Advanced → **Web Inspector** on
-- Local Network permission granted (Bonjour `_kestrelhost._tcp` when HTTP export is on)
+- USB trust is enough for the harness. Diagnostics HTTP binds to the phone loopback and is reached with `usbmux forward`. It does not advertise Bonjour.
 
 ## Install on Linux
 

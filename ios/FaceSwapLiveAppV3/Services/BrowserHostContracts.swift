@@ -12,7 +12,7 @@ nonisolated struct BrowserDiagnosticPolicy: Sendable, Equatable {
     /// Enables `WKWebView.isInspectable` for pymobiledevice3 CDP / Playwright.
     var allowWebInspection: Bool
 
-    /// Serves read-only HTTP endpoints on the LAN for Linux harness scripts.
+    /// Serves harness HTTP on loopback for USB-forwarded Linux scripts.
     var serveHostDiagnosticsHTTP: Bool
 
     /// TCP port for `/health` and `/v1/*` when `serveHostDiagnosticsHTTP` is on.

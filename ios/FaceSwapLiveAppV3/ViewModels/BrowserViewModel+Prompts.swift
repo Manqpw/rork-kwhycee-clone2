@@ -35,7 +35,11 @@ extension BrowserViewModel {
             if isMainFrame {
                 guard !doc.isEmpty, doc == nativeDocumentToken else { return }
             } else {
-                guard !doc.isEmpty else { return }
+                // An iframe ping is only current while the main document that
+                // owns this navigation still holds its token. After commit the
+                // token is cleared, so a late iframe stop cannot release the
+                // next page's claim.
+                guard !doc.isEmpty, nativeDocumentToken != nil else { return }
             }
             if payload["active"] as? Bool == true {
                 CameraArbiter.shared.noteNativeStreamActive()

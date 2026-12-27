@@ -394,6 +394,7 @@ final class BrowserViewModel {
     /// can tell the document changed before the deferred page-change task.
     var pipelineDocumentGeneration: Int = 0
     var watchdogTickRunning = false
+    var pictureGuardPollRunning = false
 
     /// Latest native snapshot of the page, for the tiny look-in. Captured
     /// with the web view's own snapshot API, which the page cannot observe.

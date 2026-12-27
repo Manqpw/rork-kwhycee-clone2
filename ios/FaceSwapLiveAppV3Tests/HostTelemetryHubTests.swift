@@ -75,12 +75,16 @@ import WebKit
 
     @Test func mediaOffTrackWrappersStayMasked() {
         let source = StyleSheetProvider.patchScript(stealth: .default)
-        #expect(source.contains("track.stop=maskNative(function stop()"))
-        #expect(source.contains("track.clone=maskNative(function clone()"))
+        #expect(source.contains("proto.stop=maskNative(function stop()"))
+        #expect(source.contains("proto.clone=maskNative(function clone()"))
+        #expect(!source.contains("track.stop=maskNative(function stop()"))
     }
 
     @Test func constraintPeekDoesNotDrain() {
         #expect(!StyleSheetProvider.constraintLogPeekScript.contains("s._constraintLog=keep;"))
         #expect(StyleSheetProvider.constraintLogDrainScript.contains("s._constraintLog=keep;"))
+        let selective = StyleSheetProvider.constraintLogDrainScript(rows: [(timestamp: 1, result: "ok", done: true, stalled: false)])
+        #expect(selective.contains("e.result"))
+        #expect(selective.contains("e.done"))
     }
 }

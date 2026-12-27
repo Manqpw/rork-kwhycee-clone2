@@ -132,7 +132,7 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
     var constraintHistoryLog: Bool = true
 
     /// Experimental: Linux host harness — CDP inspection, unified-log codes,
-    /// JSONL ring buffer, and read-only HTTP on the LAN (`_kestrelhost._tcp`).
+    /// JSONL ring buffer, and loopback HTTP reached through USB forwarding.
     var hostLinuxHarnessEnabled: Bool = false
 
     /// TCP port for `/health` and `/v1/*` when `hostLinuxHarnessEnabled` is on.

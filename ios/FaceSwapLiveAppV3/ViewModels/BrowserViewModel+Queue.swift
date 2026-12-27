@@ -206,6 +206,10 @@ extension BrowserViewModel {
             .mediaSwapped,
             "\(facing == .back ? "Back" : "Front") · slots swapped"
         )
+        mediaGeneration += 1
         syncMediaToPage()
+        if isLiveStreamActive {
+            forceReinject()
+        }
     }
 }

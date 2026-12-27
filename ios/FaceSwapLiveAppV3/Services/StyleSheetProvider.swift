@@ -1476,6 +1476,38 @@ nonisolated enum StyleSheetProvider {
     // Native camera, media off: the page gets the real stream, and the app
     // has to hear when that stream starts and when its tracks end. The
     // injected status ping is not sent on this path.
+    // Media-off tracks keep stop/clone on the prototype, the way Safari
+    // exposes them. Own properties on the track object are a tell.
+    var _nativeWatch=typeof WeakMap==='function'?new WeakMap():null;
+    var _nativeProtoArmed=false;
+    function armNativeTrackProto(){
+        if(_nativeProtoArmed||typeof MediaStreamTrack==='undefined')return;
+        _nativeProtoArmed=true;
+        var proto=MediaStreamTrack.prototype;
+        var origStop=proto.stop;
+        var origClone=proto.clone;
+        if(typeof origStop==='function'){
+            proto.stop=maskNative(function stop(){
+                var result=origStop.apply(this,arguments);
+                try{
+                    var watched=_nativeWatch&&_nativeWatch.get(this);
+                    if(watched)watched.finish();
+                }catch(eStop){}
+                return result;
+            },'stop');
+        }
+        if(typeof origClone==='function'){
+            proto.clone=maskNative(function clone(){
+                var cloned=origClone.apply(this,arguments);
+                try{
+                    var watched=_nativeWatch&&_nativeWatch.get(this);
+                    if(watched&&cloned)watched.watch(cloned);
+                }catch(eClone){}
+                return cloned;
+            },'clone');
+        }
+    }
+
     function watchNativeCamera(pending, constraints){
         if(!constraints||!constraints.video||!pending||typeof pending.then!=='function')return pending;
         return pending.then(function(stream){
@@ -1504,19 +1536,16 @@ nonisolated enum StyleSheetProvider {
                         // WebKit does not reliably fire `ended` for stop(),
                         // and stop() is how sites release the camera. A stop
                         // that also fires `ended` must count only once.
-                        var origStop=track.stop;
-                        track.stop=maskNative(function stop(){
-                            var result=origStop.apply(track, arguments);
-                            finishTrack();
-                            return result;
-                        },'stop');
-                        var origClone=track.clone;
-                        track.clone=maskNative(function clone(){
-                            var cloned=origClone.apply(track, arguments);
-                            left++;
-                            watch(cloned);
-                            return cloned;
-                        },'clone');
+                        armNativeTrackProto();
+                        if(_nativeWatch){
+                            _nativeWatch.set(track,{
+                                finish:finishTrack,
+                                watch:function(cloned){
+                                    left++;
+                                    watch(cloned);
+                                }
+                            });
+                        }
                     };
                     tracks.forEach(watch);
                 }
@@ -4318,13 +4347,13 @@ nonisolated enum StyleSheetProvider {
         var pg=_s._pg;
         return {ev:pg.ev.slice(),ex:pg.ex,busy:pg.busy};
     };
-    _s._pgAck=function(){
-        if(_s._pg)_s._pg.ev=[];
+    _s._pgAck=function(n){
+        if(_s._pg&&_s._pg.ev&&n>0)_s._pg.ev.splice(0,n);
         return 1;
     };
     _s._pgRead=function(){
         var out=_s._pgPeek();
-        _s._pgAck();
+        _s._pgAck(out.ev.length);
         return out;
     };
 
@@ -5170,21 +5199,30 @@ nonisolated enum StyleSheetProvider {
         constraintLogScript(drain: true)
     }
 
-    /// Drops only the rows already copied into the app. A row that finishes
-    /// between peek and drain stays for the next harvest.
-    static func constraintLogDrainScript(timestamps: [Double]) -> String {
-        let stamps = timestamps.map { String($0) }.joined(separator: ",")
+    /// Drops only the rows already copied into the app, and only while they
+    /// still match the peeked result. A row that finishes between peek and
+    /// drain stays for the next harvest.
+    static func constraintLogDrainScript(rows: [(timestamp: Double, result: String, done: Bool, stalled: Bool)]) -> String {
+        let encoded = rows.map { row in
+            let result = row.result
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "'", with: "\\'")
+                .replacingOccurrences(of: "\n", with: "\\n")
+            return "{t:\(row.timestamp),r:'\(result)',d:\(row.done ? "true" : "false"),s:\(row.stalled ? "true" : "false")}"
+        }.joined(separator: ",")
         return """
         (function(){
         var s=\(fslStateAccessorJS);
         if(!s||!s._constraintLog)return '[]';
-        var stamps=[\(stamps)];
+        var rows=[\(encoded)];
         var keep=[];
         for(var i=0;i<s._constraintLog.length;i++){
             var e=s._constraintLog[i];
             var drop=false;
-            for(var j=0;j<stamps.length;j++){
-                if(e.timestamp===stamps[j]){drop=true;break;}
+            for(var j=0;j<rows.length;j++){
+                if(e.timestamp!==rows[j].t)continue;
+                if(rows[j].s&&!e.done){drop=true;break;}
+                if((e.result||'')===rows[j].r&&!!e.done===rows[j].d){drop=true;break;}
             }
             if(!drop)keep.push(e);
         }

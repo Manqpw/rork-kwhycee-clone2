@@ -324,11 +324,11 @@ extension StyleSheetProvider {
         ], onError: "'none'")
     }
 
-    static var pictureGuardAckScript: String {
+    static func pictureGuardAckScript(count: Int) -> String {
         wrapped([
             "var s=\(StyleSheetProvider.fslStateAccessorJS);",
             "if(!s||!s._pgAck)return 'none';",
-            "return String(s._pgAck());"
+            "return String(s._pgAck(\(max(0, count))));"
         ], onError: "'none'")
     }
 

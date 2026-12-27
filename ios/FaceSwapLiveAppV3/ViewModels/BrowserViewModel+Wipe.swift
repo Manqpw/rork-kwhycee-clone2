@@ -111,6 +111,7 @@ extension BrowserViewModel {
             return
         }
         isFetchingConstraintLogs = true
+        let generation = pipelineDocumentGeneration
         Task { @MainActor [weak self] in
             guard let self else {
                 completion?()
@@ -124,6 +125,7 @@ extension BrowserViewModel {
                 self?.isFetchingConstraintLogs = false
                 completion?()
             }
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
             let jsonStr: String?
             switch evaluated {
             case .success(let text):
@@ -135,11 +137,21 @@ extension BrowserViewModel {
                   let data = jsonStr.data(using: .utf8),
                   let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
                   !entries.isEmpty else { return }
-            let stamps = entries.compactMap { $0["timestamp"] as? Double }
+            let rows = entries.compactMap { entry -> (timestamp: Double, result: String, done: Bool, stalled: Bool)? in
+                guard let timestamp = entry["timestamp"] as? Double else { return nil }
+                let result = entry["result"] as? String ?? ""
+                return (
+                    timestamp: timestamp,
+                    result: result,
+                    done: entry["done"] as? Bool ?? true,
+                    stalled: result.hasPrefix("stalled:")
+                )
+            }
             _ = await SafeScriptBridge.evaluateJSON(
                 webView,
-                script: StyleSheetProvider.constraintLogDrainScript(timestamps: stamps)
+                script: StyleSheetProvider.constraintLogDrainScript(rows: rows)
             )
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
 
                 let profileName = self.activeProfile?.name ?? "Unknown"
                 let logEntries = entries.map { entry -> ConstraintLogEntry in
