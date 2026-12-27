@@ -423,29 +423,26 @@ struct DeviceMatchedMediaSections: View {
                     title: "Harness HTTP port",
                     detail: "USB: pymobiledevice3 usbmux forward \(store.settings.hostDiagnosticsPort) \(store.settings.hostDiagnosticsPort) then curl http://127.0.0.1:\(store.settings.hostDiagnosticsPort)/v1/status"
                 ) {
-                    TextField(
-                        "8765",
-                        text: Binding(
-                            get: {
-                                harnessPortDraft.isEmpty
-                                    ? "\(store.settings.hostDiagnosticsPort)"
-                                    : harnessPortDraft
-                            },
-                            set: { harnessPortDraft = $0 }
+                    HStack(spacing: 8) {
+                        TextField(
+                            "8765",
+                            text: Binding(
+                                get: {
+                                    harnessPortDraft.isEmpty
+                                        ? "\(store.settings.hostDiagnosticsPort)"
+                                        : harnessPortDraft
+                                },
+                                set: { harnessPortDraft = $0 }
+                            )
                         )
-                    )
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .frame(width: 72)
-                    .onSubmit { commitHarnessPort() }
-                    .onChange(of: harnessPortDraft) { _, newValue in
-                        // The number pad has no return key. Commit as soon as
-                        // the draft is a usable port.
-                        if let value = Int(newValue), (1024...65535).contains(value) {
-                            commitHarnessPort()
-                        }
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 72)
+                        .onSubmit { commitHarnessPort() }
+                        .onDisappear { commitHarnessPort() }
+                        Button("Set") { commitHarnessPort() }
+                            .font(.caption.weight(.semibold))
                     }
-                    .onDisappear { commitHarnessPort() }
                 }
             }
 

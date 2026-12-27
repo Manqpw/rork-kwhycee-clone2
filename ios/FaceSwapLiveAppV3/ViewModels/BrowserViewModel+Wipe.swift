@@ -147,13 +147,6 @@ extension BrowserViewModel {
                     stalled: result.hasPrefix("stalled:")
                 )
             }
-            let drained = await SafeScriptBridge.evaluateJSON(
-                webView,
-                script: StyleSheetProvider.constraintLogDrainScript(rows: rows)
-            )
-            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
-            guard case .success = drained else { return }
-
                 let profileName = self.activeProfile?.name ?? "Unknown"
                 let logEntries = entries.map { entry -> ConstraintLogEntry in
                     var trace: [String] = []
@@ -190,6 +183,13 @@ extension BrowserViewModel {
                 self.constraintLog.addEntries(logEntries)
                 self.siteHistory.addEntries(siteEntries)
             }
+            // Record first. A navigation during drain must not throw away rows
+            // the app already copied. Drain only if this document is still up.
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
+            _ = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.constraintLogDrainScript(rows: rows)
+            )
         }
     }
 }

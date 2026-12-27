@@ -1506,6 +1506,27 @@ nonisolated enum StyleSheetProvider {
                 return cloned;
             },'clone');
         }
+        // MediaStream.clone copies tracks inside the engine and does not call
+        // MediaStreamTrack.prototype.clone. Watch those copies too.
+        if(typeof MediaStream!=='undefined'&&MediaStream.prototype&&typeof MediaStream.prototype.clone==='function'){
+            var origStreamClone=MediaStream.prototype.clone;
+            MediaStream.prototype.clone=maskNative(function clone(){
+                var cloned=origStreamClone.apply(this,arguments);
+                try{
+                    var sources=this.getVideoTracks?this.getVideoTracks():[];
+                    var copies=cloned&&cloned.getVideoTracks?cloned.getVideoTracks():[];
+                    for(var i=0;i<copies.length;i++){
+                        var watched=null;
+                        for(var j=0;j<sources.length;j++){
+                            watched=_nativeWatch&&_nativeWatch.get(sources[j]);
+                            if(watched)break;
+                        }
+                        if(watched)watched.watch(copies[i]);
+                    }
+                }catch(eStream){}
+                return cloned;
+            },'clone');
+        }
     }
 
     function watchNativeCamera(pending, constraints){
@@ -4090,7 +4111,12 @@ nonisolated enum StyleSheetProvider {
 
         var idx=-1;
         var cur=lv.lay;
-        if(cur){
+        var pointer=isBack?(s.bi||0):(s.fi||0);
+        // A slot swap leaves the old address in the queue at the other index.
+        // The current pointer is the item that should be showing.
+        if(cur&&pointer>=0&&pointer<seq.length&&seq[pointer]&&seq[pointer].u&&cur.src!==seq[pointer].u){
+            idx=pointer;
+        } else if(cur){
             for(var i=0;i<seq.length;i++){if(seq[i]&&seq[i].u===cur.src){idx=i;break;}}
             // Media the app has replaced carries a new address, so the slot the
             // layer was built for is what still identifies it.
