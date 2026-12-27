@@ -47,6 +47,13 @@ import WebKit
         #expect(parsed?.query["limit"] == "12")
     }
 
+    @Test func httpRequestWaitsForContentLength() {
+        let partial = Data("POST /v1/control HTTP/1.1\r\nContent-Length: 16\r\n\r\n{\"op\":".utf8)
+        #expect(!HostDiagnosticsHTTPServer.requestIsComplete(partial))
+        let full = Data("POST /v1/control HTTP/1.1\r\nContent-Length: 15\r\n\r\n{\"op\":\"reload\"}".utf8)
+        #expect(HostDiagnosticsHTTPServer.requestIsComplete(full))
+    }
+
     @Test func httpControlParsesPostBody() {
         let parsed = HostHTTPRequest.parse(
             "POST /v1/control HTTP/1.1\r\nContent-Type: application/json\r\n\r\n{\"op\":\"reload\"}"
@@ -64,5 +71,16 @@ import WebKit
         let joined = viewModel.currentUserScripts().map(\.source).joined()
         #expect(!joined.contains(HostHarnessAttachment.probeMarker))
         #expect(!joined.contains(HostTelemetryClientScript.handlerName))
+    }
+
+    @Test func mediaOffTrackWrappersStayMasked() {
+        let source = StyleSheetProvider.patchScript(stealth: .default)
+        #expect(source.contains("track.stop=maskNative(function stop()"))
+        #expect(source.contains("track.clone=maskNative(function clone()"))
+    }
+
+    @Test func constraintPeekDoesNotDrain() {
+        #expect(!StyleSheetProvider.constraintLogPeekScript.contains("s._constraintLog=keep;"))
+        #expect(StyleSheetProvider.constraintLogDrainScript.contains("s._constraintLog=keep;"))
     }
 }

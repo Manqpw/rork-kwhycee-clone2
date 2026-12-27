@@ -66,8 +66,16 @@ final class PreviewViewModel {
             guard let self, self.wantsCapture else { return }
             // Only an idle preview was stopped by preemption. A failed,
             // denied, or missing camera must stay on its error screen.
-            guard self.availability == .idle else { return }
-            self.startCapture()
+            if self.availability == .idle {
+                self.startCapture()
+                return
+            }
+            // A temporary arbiter refusal is not a dead camera. Retry once
+            // the other owner releases the device.
+            if case .failed(let reason) = self.availability,
+               reason.contains("Another camera session") {
+                self.startCapture()
+            }
         }
     }
 

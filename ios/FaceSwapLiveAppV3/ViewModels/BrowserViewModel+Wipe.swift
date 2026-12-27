@@ -118,7 +118,7 @@ extension BrowserViewModel {
             }
             let evaluated = await SafeScriptBridge.evaluateJSON(
                 webView,
-                script: StyleSheetProvider.constraintLogReadScript
+                script: StyleSheetProvider.constraintLogPeekScript
             )
             self.isFetchingConstraintLogs = false
             defer { completion?() }
@@ -133,6 +133,10 @@ extension BrowserViewModel {
                   let data = jsonStr.data(using: .utf8),
                   let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
                   !entries.isEmpty else { return }
+            _ = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.constraintLogDrainScript
+            )
 
                 let profileName = self.activeProfile?.name ?? "Unknown"
                 let logEntries = entries.map { entry -> ConstraintLogEntry in

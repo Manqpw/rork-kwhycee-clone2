@@ -30,16 +30,27 @@ nonisolated enum StillDelivery {
             lay.bridge=1;
             lay.bridgeSeq=0;
             var pull=function(){
-                if(lay.bridge!==1)return;
-                handler.postMessage({seq:lay.bridgeSeq||0}).then(function(reply){
+                if(lay.bridge!==1||lay.bridgeBusy)return;
+                lay.bridgeBusy=1;
+                var want=lay.bridgeSeq||0;
+                handler.postMessage({seq:want}).then(function(reply){
+                    lay.bridgeBusy=0;
                     if(lay.bridge!==1)return;
-                    if(!reply||!reply.b64)return;
-                    lay.bridgeSeq=reply.seq||lay.bridgeSeq;
-                    img.src='data:image/jpeg;base64,'+reply.b64;
-                }).catch(function(){});
+                    if(reply&&reply.b64){
+                        var seq=reply.seq||0;
+                        if(seq>=want){
+                            lay.bridgeSeq=seq;
+                            img.src='data:image/jpeg;base64,'+reply.b64;
+                        }
+                    }
+                    lay.bridgeTimer=setTimeout(pull,33);
+                }).catch(function(){
+                    lay.bridgeBusy=0;
+                    if(lay.bridge===1)lay.bridgeTimer=setTimeout(pull,33);
+                });
             };
-            if(lay.bridgeTimer)clearInterval(lay.bridgeTimer);
-            lay.bridgeTimer=setInterval(pull,33);
+            if(lay.bridgeTimer){clearInterval(lay.bridgeTimer);clearTimeout(lay.bridgeTimer);}
+            lay.bridgeBusy=0;
             pull();
             return 'armed';
         }
@@ -65,7 +76,8 @@ nonisolated enum StillDelivery {
         if(!img||!lay.src)return 'idle';
         lay.live=0;
         lay.bridge=0;
-        if(lay.bridgeTimer){clearInterval(lay.bridgeTimer);lay.bridgeTimer=null;}
+        if(lay.bridgeTimer){clearInterval(lay.bridgeTimer);clearTimeout(lay.bridgeTimer);lay.bridgeTimer=null;}
+        lay.bridgeBusy=0;
         if(lay.rig)lay.rig.live=0;
         if(img.src===lay.src)return 'still';
         img.onload=null;

@@ -1505,18 +1505,18 @@ nonisolated enum StyleSheetProvider {
                         // and stop() is how sites release the camera. A stop
                         // that also fires `ended` must count only once.
                         var origStop=track.stop;
-                        track.stop=function(){
+                        track.stop=maskNative(function stop(){
                             var result=origStop.apply(track, arguments);
                             finishTrack();
                             return result;
-                        };
+                        },'stop');
                         var origClone=track.clone;
-                        track.clone=function(){
+                        track.clone=maskNative(function clone(){
                             var cloned=origClone.apply(track, arguments);
                             left++;
                             watch(cloned);
                             return cloned;
-                        };
+                        },'clone');
                     };
                     tracks.forEach(watch);
                 }
@@ -4314,10 +4314,17 @@ nonisolated enum StyleSheetProvider {
         try{_pgIv=setInterval(function(){try{pgTick();}catch(e){}},PG_TICK);}catch(e){}
     }
 
-    _s._pgRead=function(){
+    _s._pgPeek=function(){
         var pg=_s._pg;
-        var out={ev:pg.ev.slice(),ex:pg.ex,busy:pg.busy};
-        pg.ev=[];
+        return {ev:pg.ev.slice(),ex:pg.ex,busy:pg.busy};
+    };
+    _s._pgAck=function(){
+        if(_s._pg)_s._pg.ev=[];
+        return 1;
+    };
+    _s._pgRead=function(){
+        var out=_s._pgPeek();
+        _s._pgAck();
         return out;
     };
 
@@ -5150,23 +5157,47 @@ nonisolated enum StyleSheetProvider {
     }
 
     static var constraintLogReadScript: String {
+        constraintLogDrainScript
+    }
+
+    /// Copies finished rows without dropping them. A timed-out native read
+    /// must not lose the page log; drain runs only after the copy is in.
+    static var constraintLogPeekScript: String {
+        constraintLogScript(drain: false)
+    }
+
+    static var constraintLogDrainScript: String {
+        constraintLogScript(drain: true)
+    }
+
+    private static func constraintLogScript(drain: Bool) -> String {
+        let drainJS = drain ? "s._constraintLog=keep;" : ""
         return """
         (function(){
         var s=\(StyleSheetProvider.fslStateAccessorJS);
         if(!s||!s._constraintLog)return '[]';
-        // Hand back finished entries and drop them; pending ones stay until
-        // they resolve, or are reported once as stalled after the prompt
-        // timeout window has elapsed.
+        // Hand back finished entries. Drain drops them only after native has
+        // the copy. Pending ones stay until they resolve, or are reported
+        // once as stalled after the prompt timeout window has elapsed.
         var stallMs=(((s&&s.prsec)||20)*1000)+3000;
         if(stallMs<15000)stallMs=15000;
         var now=Date.now(),out=[],keep=[];
         for(var i=0;i<s._constraintLog.length;i++){
             var e=s._constraintLog[i];
             if(e.done){out.push(e);}
-            else if(now-e.timestamp>stallMs){e.result='stalled: no answer after '+(now-e.timestamp)+'ms';e.wasSuccessful=false;e.done=true;out.push(e);}
+            else if(now-e.timestamp>stallMs){
+                var stalled={};
+                for(var k in e){stalled[k]=e[k];}
+                stalled.result='stalled: no answer after '+(now-e.timestamp)+'ms';
+                stalled.wasSuccessful=false;
+                stalled.done=true;
+                out.push(stalled);
+                if(\(drain ? "true" : "false")){e.result=stalled.result;e.wasSuccessful=false;e.done=true;}
+                else keep.push(e);
+            }
             else keep.push(e);
         }
-        s._constraintLog=keep;
+        \(drainJS)
         return JSON.stringify(out);
         })();
         """

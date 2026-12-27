@@ -88,12 +88,14 @@ extension BrowserViewModel {
         guard pendingPrompt == nil, !isLoading,
               UIApplication.shared.applicationState == .active else { return }
         pollPictureGuard(webView)
+        let arrived = pageArrivedAt
         Task { @MainActor [weak self] in
             guard let self else { return }
             let evaluated = await SafeScriptBridge.evaluateJSON(
                 webView,
                 script: StyleSheetProvider.pipelineHealthScript
             )
+            guard self.pageArrivedAt == arrived, self.webView === webView, !self.isLoading else { return }
             let raw: String
             switch evaluated {
             case .success(let text):
@@ -178,6 +180,7 @@ extension BrowserViewModel {
                 live,
                 script: StyleSheetProvider.repairHooksScript
             )
+            guard self.pageArrivedAt == arrived, self.webView === live, !self.isLoading else { return }
             let outcome: String
             switch repaired {
             case .success(let text):
@@ -203,12 +206,14 @@ extension BrowserViewModel {
     private func pollPictureGuard(_ webView: WKWebView) {
         let site = currentURL?.host() ?? ""
         let pref = PictureGuard.preferredIndex(for: site, in: pictureFixMemory)
+        let arrived = pageArrivedAt
         Task { @MainActor [weak self] in
             guard let self else { return }
             let evaluated = await SafeScriptBridge.evaluateJSON(
                 webView,
-                script: StyleSheetProvider.pictureGuardReadScript(preferredStep: pref)
+                script: StyleSheetProvider.pictureGuardPeekScript(preferredStep: pref)
             )
+            guard self.pageArrivedAt == arrived, self.webView === webView else { return }
             let result: String?
             switch evaluated {
             case .success(let text):
@@ -217,6 +222,11 @@ extension BrowserViewModel {
                 return
             }
             guard let readout = PictureGuard.parse(result, site: site) else { return }
+            _ = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.pictureGuardAckScript
+            )
+            guard self.pageArrivedAt == arrived, self.webView === webView else { return }
             for event in readout.events {
                 self.pictureEvents.append(event)
                 if let fix = event.fixedBy {

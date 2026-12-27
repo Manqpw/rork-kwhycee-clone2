@@ -11,14 +11,16 @@ extension BrowserViewModel {
 
     /// Status ping from the page: which camera is being pulled, and where the
     /// queues currently sit. Only sent while the pill is switched on.
-    func handleStatusMessage(_ payload: [String: Any]) {
+    func handleStatusMessage(_ payload: [String: Any], isMainFrame: Bool = true) {
         // Native camera, media off. This ping is only the arbiter signal:
         // the page is not on an injected feed, so the live-stream UI stays
         // out of it.
         if payload["native"] as? Bool == true {
             let doc = payload["doc"] as? String ?? ""
             if payload["hello"] as? Bool == true {
-                if !doc.isEmpty { nativeDocumentToken = doc }
+                // Iframes also run the document-start patch. Only the main
+                // document owns the camera token.
+                if isMainFrame, !doc.isEmpty { nativeDocumentToken = doc }
                 HostTelemetryHub.shared.record(
                     .native,
                     code: "doc_hello",

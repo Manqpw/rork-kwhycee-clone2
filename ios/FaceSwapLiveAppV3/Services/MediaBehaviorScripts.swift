@@ -313,6 +313,25 @@ extension StyleSheetProvider {
         ], onError: "'none'")
     }
 
+    /// Copies picture-guard events without clearing them. Native acks only
+    /// after the copy is in, so a timed-out read cannot drop a recovery.
+    static func pictureGuardPeekScript(preferredStep: Int) -> String {
+        wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._pgPeek)return 'none';",
+            "s._pg.pref=\(preferredStep);",
+            "return JSON.stringify(s._pgPeek());"
+        ], onError: "'none'")
+    }
+
+    static var pictureGuardAckScript: String {
+        wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._pgAck)return 'none';",
+            "return String(s._pgAck());"
+        ], onError: "'none'")
+    }
+
     /// Puts the page's own captured hook references back on the prototypes.
     ///
     /// A page script that overwrote a hook is the one drop this can undo

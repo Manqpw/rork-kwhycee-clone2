@@ -55,16 +55,45 @@ final class HostDiagnosticsHTTPServer {
 
     private func handle(_ connection: NWConnection) {
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, _, _ in
+        receive(connection, buffer: Data())
+    }
+
+    private func receive(_ connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, _ in
             guard let self else { return }
+            var next = buffer
+            if let data { next.append(data) }
+            if Self.requestIsComplete(next) || isComplete || next.count >= 65_536 {
+                Task { @MainActor in
+                    let request = String(data: next, encoding: .utf8) ?? ""
+                    let response = await self.route(request)
+                    connection.send(content: response.data(using: .utf8), completion: .contentProcessed { _ in
+                        connection.cancel()
+                    })
+                }
+                return
+            }
             Task { @MainActor in
-                let request = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                let response = await self.route(request)
-                connection.send(content: response.data(using: .utf8), completion: .contentProcessed { _ in
-                    connection.cancel()
-                })
+                self.receive(connection, buffer: next)
             }
         }
+    }
+
+    /// True once headers ended and the body matches Content-Length, or the
+    /// request has no body.
+    nonisolated static func requestIsComplete(_ data: Data) -> Bool {
+        guard let text = String(data: data, encoding: .utf8) else { return false }
+        guard let headerEnd = text.range(of: "\r\n\r\n") ?? text.range(of: "\n\n") else { return false }
+        let headers = String(text[..<headerEnd.lowerBound])
+        let body = String(text[headerEnd.upperBound...])
+        let lengthLine = headers.split(whereSeparator: \.isNewline).first { line in
+            line.lowercased().hasPrefix("content-length:")
+        }
+        guard let lengthLine else { return true }
+        let raw = lengthLine.split(separator: ":", maxSplits: 1).last?
+            .trimmingCharacters(in: .whitespaces) ?? "0"
+        let needed = Int(raw) ?? 0
+        return body.utf8.count >= needed
     }
 
     func route(_ raw: String) async -> String {
