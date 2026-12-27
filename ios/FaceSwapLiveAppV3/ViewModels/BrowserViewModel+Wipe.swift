@@ -147,11 +147,12 @@ extension BrowserViewModel {
                     stalled: result.hasPrefix("stalled:")
                 )
             }
-            _ = await SafeScriptBridge.evaluateJSON(
+            let drained = await SafeScriptBridge.evaluateJSON(
                 webView,
                 script: StyleSheetProvider.constraintLogDrainScript(rows: rows)
             )
             guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
+            guard case .success = drained else { return }
 
                 let profileName = self.activeProfile?.name ?? "Unknown"
                 let logEntries = entries.map { entry -> ConstraintLogEntry in

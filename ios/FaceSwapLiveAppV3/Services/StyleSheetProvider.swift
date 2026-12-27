@@ -1543,6 +1543,10 @@ nonisolated enum StyleSheetProvider {
                                 watch:function(cloned){
                                     left++;
                                     watch(cloned);
+                                    if(cloned&&cloned.readyState==='ended'){
+                                        var again=_nativeWatch&&_nativeWatch.get(cloned);
+                                        if(again)again.finish();
+                                    }
                                 }
                             });
                         }
@@ -4277,6 +4281,8 @@ nonisolated enum StyleSheetProvider {
 
     function pgLog(ev){
         var pg=gs()._pg;
+        pg.seq=(pg.seq||0)+1;
+        ev.n=pg.seq;
         pg.ev.push(ev);
         if(pg.ev.length>20)pg.ev.shift();
     }
@@ -4347,13 +4353,23 @@ nonisolated enum StyleSheetProvider {
         var pg=_s._pg;
         return {ev:pg.ev.slice(),ex:pg.ex,busy:pg.busy};
     };
-    _s._pgAck=function(n){
-        if(_s._pg&&_s._pg.ev&&n>0)_s._pg.ev.splice(0,n);
+    _s._pgAck=function(ids){
+        if(!_s._pg||!_s._pg.ev||!ids||!ids.length)return 1;
+        var keep=[];
+        for(var i=0;i<_s._pg.ev.length;i++){
+            var ev=_s._pg.ev[i];
+            var drop=false;
+            for(var j=0;j<ids.length;j++){if(ev&&ev.n===ids[j]){drop=true;break;}}
+            if(!drop)keep.push(ev);
+        }
+        _s._pg.ev=keep;
         return 1;
     };
     _s._pgRead=function(){
         var out=_s._pgPeek();
-        _s._pgAck(out.ev.length);
+        var ids=[];
+        for(var i=0;i<out.ev.length;i++){if(out.ev[i]&&out.ev[i].n)ids.push(out.ev[i].n);}
+        _s._pgAck(ids);
         return out;
     };
 

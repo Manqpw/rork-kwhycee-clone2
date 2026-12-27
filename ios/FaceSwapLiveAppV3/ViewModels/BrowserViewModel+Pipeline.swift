@@ -248,7 +248,9 @@ extension BrowserViewModel {
             }
             _ = await SafeScriptBridge.evaluateJSON(
                 webView,
-                script: StyleSheetProvider.pictureGuardAckScript(count: readout.events.count)
+                script: StyleSheetProvider.pictureGuardAckScript(
+                    ids: StyleSheetProvider.pictureGuardEventIDs(from: result)
+                )
             )
             guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
             guard readout.exhausted, readout.events.contains(where: { !$0.recovered }) else { return }

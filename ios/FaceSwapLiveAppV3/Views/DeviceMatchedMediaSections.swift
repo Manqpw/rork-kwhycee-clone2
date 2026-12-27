@@ -438,6 +438,13 @@ struct DeviceMatchedMediaSections: View {
                     .multilineTextAlignment(.trailing)
                     .frame(width: 72)
                     .onSubmit { commitHarnessPort() }
+                    .onChange(of: harnessPortDraft) { _, newValue in
+                        // The number pad has no return key. Commit as soon as
+                        // the draft is a usable port.
+                        if let value = Int(newValue), (1024...65535).contains(value) {
+                            commitHarnessPort()
+                        }
+                    }
                     .onDisappear { commitHarnessPort() }
                 }
             }

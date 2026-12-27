@@ -324,12 +324,35 @@ extension StyleSheetProvider {
         ], onError: "'none'")
     }
 
-    static func pictureGuardAckScript(count: Int) -> String {
-        wrapped([
+    static func pictureGuardAckScript(ids: [Int]) -> String {
+        let list = ids.map(String.init).joined(separator: ",")
+        return wrapped([
             "var s=\(StyleSheetProvider.fslStateAccessorJS);",
             "if(!s||!s._pgAck)return 'none';",
-            "return String(s._pgAck(\(max(0, count))));"
+            "return String(s._pgAck([\(list)]));"
         ], onError: "'none'")
+    }
+
+    /// True when the live layer is already showing the current queue item.
+    static var liveLayerMatchesQueueScript: String {
+        wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._lv||!s._lv.lay)return '0';",
+            "var back=s._lv.facing==='environment';",
+            "var seq=back?(s.bseq||[]):(s.fseq||[]);",
+            "var idx=back?(s.bi||0):(s.fi||0);",
+            "var item=seq[idx];",
+            "if(!item||!item.u)return '0';",
+            "return s._lv.lay.src===item.u?'1':'0';"
+        ], onError: "'0'")
+    }
+
+    /// Event ids from a picture-guard peek, so ack removes those events only.
+    static func pictureGuardEventIDs(from raw: String?) -> [Int] {
+        guard let raw, let data = raw.data(using: .utf8),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = dict["ev"] as? [[String: Any]] else { return [] }
+        return list.compactMap { ($0["n"] as? NSNumber)?.intValue }
     }
 
     /// Puts the page's own captured hook references back on the prototypes.

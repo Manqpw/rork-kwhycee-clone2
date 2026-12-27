@@ -513,7 +513,10 @@ final class SetupService {
         // `testDevice` already holds the setup claim while it records. Taking
         // it again and releasing it here would drop the camera before that
         // device test finishes.
+        // Motion Match uses the same `.testClip` owner. Only a setup hold
+        // that is already current may reuse the claim.
         let alreadyHeld = CameraArbiter.shared.owner == .testClip
+            && SetupCameraHold.shared.hasSession
         if !alreadyHeld {
             guard CameraArbiter.shared.acquireSetup() else { return nil }
         }
@@ -998,6 +1001,12 @@ nonisolated final class SetupCameraHold: @unchecked Sendable {
     /// Bumped by `stopNow` so a recording that starts after preemption can
     /// see that its claim is already gone and shut the session down again.
     private var epoch = 0
+
+    var hasSession: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return session != nil
+    }
 
     @discardableResult
     func attach(_ session: AVCaptureSession, movie: AVCaptureMovieFileOutput? = nil) -> Int {

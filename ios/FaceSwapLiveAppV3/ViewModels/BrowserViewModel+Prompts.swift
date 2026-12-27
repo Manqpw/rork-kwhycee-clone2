@@ -20,7 +20,12 @@ extension BrowserViewModel {
             if payload["hello"] as? Bool == true {
                 // Iframes also run the document-start patch. Only the main
                 // document owns the camera token.
-                if isMainFrame, !doc.isEmpty { nativeDocumentToken = doc }
+                if isMainFrame, !doc.isEmpty {
+                    nativeDocumentToken = doc
+                    nativeFrameTokens.removeAll()
+                } else if !doc.isEmpty, nativeDocumentToken != nil {
+                    nativeFrameTokens.insert(doc)
+                }
                 HostTelemetryHub.shared.record(
                     .native,
                     code: "doc_hello",
@@ -39,7 +44,7 @@ extension BrowserViewModel {
                 // owns this navigation still holds its token. After commit the
                 // token is cleared, so a late iframe stop cannot release the
                 // next page's claim.
-                guard !doc.isEmpty, nativeDocumentToken != nil else { return }
+                guard !doc.isEmpty, nativeFrameTokens.contains(doc) else { return }
             }
             if payload["active"] as? Bool == true {
                 CameraArbiter.shared.noteNativeStreamActive()

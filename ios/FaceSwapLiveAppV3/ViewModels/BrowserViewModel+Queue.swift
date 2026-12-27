@@ -206,10 +206,30 @@ extension BrowserViewModel {
             .mediaSwapped,
             "\(facing == .back ? "Back" : "Front") · slots swapped"
         )
-        mediaGeneration += 1
         syncMediaToPage()
         if isLiveStreamActive {
+            // `forceReinject` returns before the new layer exists. Bump the
+            // generation only after that layer is on screen, so the living-still
+            // bridge attaches to the new picture rather than the old one.
             forceReinject()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                for _ in 0..<20 {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    guard let webView = self.webView else { return }
+                    let evaluated = await SafeScriptBridge.evaluateJSON(
+                        webView,
+                        script: StyleSheetProvider.liveLayerMatchesQueueScript
+                    )
+                    if case .success(let text) = evaluated, text == "1" || text == "true" {
+                        self.mediaGeneration += 1
+                        return
+                    }
+                }
+                self.mediaGeneration += 1
+            }
+        } else {
+            mediaGeneration += 1
         }
     }
 }

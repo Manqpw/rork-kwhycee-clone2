@@ -17,6 +17,9 @@ final class BrowserViewModel {
     /// Document token from the current page's document-start script. Native
     /// camera pings from a document that has already gone away are ignored.
     var nativeDocumentToken: String?
+    /// Iframe document tokens that said hello while the current main document
+    /// was current. Cleared on navigation commit.
+    var nativeFrameTokens: Set<String> = []
 
     var bookmarks: [Bookmark] = []
     var showBookmarks: Bool = false
