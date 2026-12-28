@@ -177,6 +177,11 @@ extension BrowserViewModel {
                     self.frontQueueIndex = self.nextIndex(self.frontQueueIndex, count: self.frontSlotCount)
                     self.backQueueIndex = self.nextIndex(self.backQueueIndex, count: self.backSlotCount)
                 }
+                self.mediaGeneration += 1
+                self.webView?.evaluateJavaScript(
+                    "(function(){var s=\(StyleSheetProvider.fslStateAccessorJS);if(s&&s._refit){try{return s._refit();}catch(e){return 'idle';}}return 'idle';})()",
+                    completionHandler: nil
+                )
             }
         }
     }

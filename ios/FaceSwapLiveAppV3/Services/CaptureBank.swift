@@ -12,12 +12,13 @@ final class CaptureBank {
     private struct Key: Hashable {
         var facing: String
         var slot: Int
+        var kind: String
     }
 
     private var rings: [Key: [UIImage]] = [:]
 
-    func store(_ image: UIImage, facing: String, slot: Int) {
-        let key = Key(facing: facing, slot: slot)
+    func store(_ image: UIImage, facing: String, slot: Int, kind: String = "still") {
+        let key = Key(facing: facing, slot: slot, kind: kind)
         var ring = rings[key] ?? []
         if ring.last !== image {
             ring.append(image)
@@ -28,17 +29,17 @@ final class CaptureBank {
         rings[key] = ring
     }
 
-    func image(facing: String, slot: Int) -> UIImage? {
-        rings[Key(facing: facing, slot: slot)]?.last
+    func image(facing: String, slot: Int, kind: String = "still") -> UIImage? {
+        rings[Key(facing: facing, slot: slot, kind: kind)]?.last
     }
 
     /// A copy already scaled to the size the current camera request negotiated.
-    func prepared(facing: String, slot: Int, width: Int, height: Int) -> UIImage? {
-        guard let image = image(facing: facing, slot: slot) else { return nil }
+    func prepared(facing: String, slot: Int, width: Int, height: Int, kind: String = "still") -> UIImage? {
+        guard let image = image(facing: facing, slot: slot, kind: kind) else { return nil }
         guard width > 0, height > 0 else { return image }
         let size = CGSize(width: width, height: height)
         if image.size == size { return image }
-        let key = Key(facing: facing, slot: slot)
+        let key = Key(facing: facing, slot: slot, kind: kind)
         if let cached = preparedFrames[key], cached.size == size, cached.source === image {
             return cached.image
         }
@@ -58,7 +59,8 @@ final class CaptureBank {
 
     private var preparedFrames: [Key: Prepared] = [:]
 
-    func invalidate(facing: String, slot: Int) {
-        rings[Key(facing: facing, slot: slot)] = nil
+    func invalidate(facing: String, slot: Int, kind: String = "still") {
+        rings[Key(facing: facing, slot: slot, kind: kind)] = nil
+        preparedFrames[Key(facing: facing, slot: slot, kind: kind)] = nil
     }
 }

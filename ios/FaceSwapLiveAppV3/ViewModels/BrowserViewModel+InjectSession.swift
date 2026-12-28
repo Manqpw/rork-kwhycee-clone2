@@ -154,10 +154,22 @@ extension BrowserViewModel {
         return webView.bounds.height >= webView.bounds.width
     }
 
+    /// The camera row the page will serve for this prompt.
+    func servedCamera(prompt: MediaRequestPrompt, facing: CameraFacing) -> AuditCamera? {
+        if let label = prompt.requestedCameraLabel,
+           let pinned = behavior.audit.cameras.first(where: { $0.label == label }) {
+            return pinned
+        }
+        if let id = prompt.requestedDeviceId,
+           let pinned = behavior.audit.cameras.first(where: { $0.deviceId == id }) {
+            return pinned
+        }
+        return facing == .front ? behavior.audit.defaultUserCamera : behavior.audit.defaultEnvironmentCamera
+    }
+
     /// Size the live feed will actually report for this ask.
     func previewCanvasSize(prompt: MediaRequestPrompt, facing: CameraFacing) -> (Int, Int) {
-        let audit = behavior.audit
-        let camera = facing == .front ? audit.defaultUserCamera : audit.defaultEnvironmentCamera
+        let camera = servedCamera(prompt: prompt, facing: facing)
         if prompt.requestedWidth != nil || prompt.requestedHeight != nil {
             if let camera {
                 let mode = camera.resolveMode(
@@ -171,9 +183,12 @@ extension BrowserViewModel {
                 return (width, height)
             }
         }
-        // Same rule as the page: a user facingMode ask is 480×640. Every other
-        // unsized ask, including `{video:true}`, is 640×480.
-        if facing == .front, prompt.facingExplicit, prompt.requestedFacing == "user" {
+        // A pinned id answers 640×480. A user facingMode ask is 480×640.
+        // Every other unsized ask, including `{video:true}`, is 640×480.
+        if prompt.requestedDeviceId == nil,
+           facing == .front,
+           prompt.facingExplicit,
+           prompt.requestedFacing == "user" {
             return (480, 640)
         }
         return (640, 480)
@@ -186,7 +201,7 @@ extension BrowserViewModel {
 
     func sendingFrameRateText(prompt: MediaRequestPrompt, facing: CameraFacing) -> String {
         let audit = behavior.audit
-        let camera = facing == .front ? audit.defaultUserCamera : audit.defaultEnvironmentCamera
+        let camera = servedCamera(prompt: prompt, facing: facing)
         if let fps = prompt.requestedFrameRate, fps > 0 {
             if behavior.settings.useAuditProfile {
                 if let camera {
@@ -205,7 +220,7 @@ extension BrowserViewModel {
     /// True when capability checking would refuse this ask exactly as hardware did.
     func wouldRefuseAsk(_ prompt: MediaRequestPrompt, facing: CameraFacing) -> Bool {
         guard behavior.settings.capabilityValidation, behavior.settings.useAuditProfile else { return false }
-        let camera = facing == .front ? behavior.audit.defaultUserCamera : behavior.audit.defaultEnvironmentCamera
+        let camera = servedCamera(prompt: prompt, facing: facing)
         guard let camera else { return false }
         if let width = prompt.requestedWidth, width > camera.maxWidth { return true }
         if let height = prompt.requestedHeight, height > camera.maxHeight { return true }

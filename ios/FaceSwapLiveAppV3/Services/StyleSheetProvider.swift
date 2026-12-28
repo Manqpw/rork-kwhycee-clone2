@@ -880,6 +880,24 @@ nonisolated enum StyleSheetProvider {
                     var left=openSpan-(nowMs()-openAt);
                     var handoff=function(){
                         var state=gs();
+                        if(ticket!==((state&&state._openTicket)||0)){
+                            if(state._lastOpen){
+                                if(state._lastOpen.isBack)state.bi=state._lastOpen.prevIdx;
+                                else state.fi=state._lastOpen.prevIdx;
+                                state._lastOpen=null;
+                            }
+                            if(state._pendingSt){
+                                try{state._pendingSt.getTracks().forEach(function(t){t.stop();});}catch(ePend){}
+                            }
+                            if(state._pendingLv){
+                                try{disposeLayer(state._pendingLv.lay);}catch(eLay){}
+                            }
+                            state._pendingLv=null;
+                            state._pendingSt=null;
+                            state._pendingVe=null;
+                            state._endPrevious=null;
+                            return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
+                        }
                         if(state&&state._pendingLv){
                             state._pendingLv.openGen=state._openGen||0;
                             state._lv=state._pendingLv;
@@ -928,6 +946,9 @@ nonisolated enum StyleSheetProvider {
 
             var openFacing=requestedFacing;
             s._openTicket=(s._openTicket||0)+1;
+            // A newer ask cancels an older open that has not handed a stream
+            // to the page. The in-flight build sees the new generation and stops.
+            if(s._pendingLv||s._endPrevious)s._openGen=(s._openGen||0)+1;
             var ticket=s._openTicket;
             var startOpen=function(){
                 // One open runs at a time. A newer request cancels an older
@@ -941,6 +962,12 @@ nonisolated enum StyleSheetProvider {
                     width:reqNum(vidC&&vidC.width),
                     height:reqNum(vidC&&vidC.height),
                     pinned:hardPinnedSize(vidC),
+                    deviceId:extractDeviceId(vidC)||'',
+                    label:(function(){
+                        var id=extractDeviceId(vidC);
+                        var row=id?auditCamFor(null,id):null;
+                        return row&&row.label?row.label:'';
+                    })(),
                     frameRate:reqNum(vidC&&vidC.frameRate),
                     audio:!!constraints.audio
                 }).then(function(d){
@@ -1851,7 +1878,17 @@ nonisolated enum StyleSheetProvider {
         try{return window.innerHeight>=window.innerWidth;}catch(e2){return false;}
     }
 
+    function maxVal(c){
+        if(c&&typeof c==='object'&&typeof c.max==='number')return c.max;
+        return null;
+    }
+
     function resolveMode(cam,vidC){
+        // The baseline capture was portrait-primary. The negotiator reads that
+        // orientation so a later landscape capture can change the loose size
+        // without a second code path. The locked sizes below stay the ones
+        // the JSON recorded for this portrait session.
+        var portrait=interfaceIsPortrait();
         var natW=(cam&&cam.nat)?cam.nat[0]:0;
         var natH=(cam&&cam.nat)?cam.nat[1]:0;
         var defW=(cam&&cam.def)?cam.def[0]:0;
@@ -1890,6 +1927,10 @@ nonisolated enum StyleSheetProvider {
         }
         if(minW!==null&&outW<minW)outW=Math.round(minW);
         if(minH!==null&&outH<minH)outH=Math.round(minH);
+        var capW=maxVal(vidC&&vidC.width);
+        var capH=maxVal(vidC&&vidC.height);
+        if(capW!==null&&outW>capW)outW=Math.round(capW);
+        if(capH!==null&&outH>capH)outH=Math.round(capH);
 
         // Over the ceiling on an ideal: hand back this camera's own maximum,
         // ignoring the asked-for shape, exactly as every camera did.
@@ -1904,7 +1945,7 @@ nonisolated enum StyleSheetProvider {
                 if(bd<0||d<bd){bd=d;outFps=rates[i];}
             }
         }
-        return {w:outW,h:outH,fps:outFps,sub:sub};
+        return {w:outW,h:outH,fps:outFps,sub:sub,portrait:portrait};
     }
 
     // ---- Refusals, in the order and wording the readings recorded ---------
@@ -3453,7 +3494,12 @@ nonisolated enum StyleSheetProvider {
             var loadSrc=pickVariant(item,cnv.width,cnv.height)||imgSrc;
             var img=new Image();
             img.crossOrigin='anonymous';
+            var loadGen=s._openGen||0;
             img.onload=function(){
+                if(loadGen!==(gs()._openGen||0)){
+                    reject(new DOMException('Could not start video source','AbortError'));
+                    return;
+                }
                 var cw=cnv.width,ch=cnv.height;
                 var p=isBack?(s.bp||s.fp||{}):(s.fp||{});
                 var fps=p.frameRate||30;
@@ -3517,7 +3563,12 @@ nonisolated enum StyleSheetProvider {
                         advanceSeq(isBack);
                     });
                 }
+                var loadGen=s._openGen||0;
                 vid.onloadeddata=function(){
+                    if(loadGen!==(gs()._openGen||0)){
+                        reject(new DOMException('Could not start video source','AbortError'));
+                        return;
+                    }
                     vid.play().then(function(){
                         var cw=cnv.width,ch=cnv.height;
                         var p=isBack?(s.bp||s.fp||{}):(s.fp||{});

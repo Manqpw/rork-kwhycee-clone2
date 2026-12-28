@@ -268,6 +268,14 @@ extension BrowserViewModel {
             requestedWidth: (info["width"] as? NSNumber)?.intValue,
             requestedHeight: (info["height"] as? NSNumber)?.intValue,
             requestedFrameRate: (info["frameRate"] as? NSNumber)?.doubleValue,
+            requestedDeviceId: {
+                let raw = info["deviceId"] as? String ?? ""
+                return raw.isEmpty ? nil : raw
+            }(),
+            requestedCameraLabel: {
+                let raw = info["label"] as? String ?? ""
+                return raw.isEmpty ? nil : raw
+            }(),
             sizePinned: info["pinned"] as? Bool ?? false,
             wantsAudio: info["audio"] as? Bool ?? false,
             accept: info["accept"] as? String,

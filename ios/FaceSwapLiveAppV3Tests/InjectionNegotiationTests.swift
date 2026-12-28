@@ -150,16 +150,42 @@ struct InjectionNegotiationTests {
         #expect((environment?["settings"] as? [String: Any])?["torch"] as? Bool == false)
         let pinned = gum?["perDeviceExact"] as? [[String: Any]] ?? []
         #expect(pinned.count == 5)
+        let expectedLabels = [
+            "Front Ultra Wide Camera",
+            "Back Dual Wide Camera",
+            "Back Ultra Wide Camera",
+            "Back Camera",
+            "Front Camera",
+        ]
+        #expect(pinned.compactMap { $0["label"] as? String } == expectedLabels)
         for device in pinned {
-            let settings = (device["tracks"] as? [[String: Any]])?.first?["settings"] as? [String: Any]
+            let track = (device["tracks"] as? [[String: Any]])?.first
+            let settings = track?["settings"] as? [String: Any]
+            let caps = track?["capabilities"] as? [String: Any]
             #expect(settings?["width"] as? Int == 640)
             #expect(settings?["height"] as? Int == 480)
-            #expect((device["label"] as? String)?.isEmpty == false)
+            #expect((settings?["deviceId"] as? String)?.count == 40)
+            #expect(caps?["resizeMode"] == nil)
+            #expect((caps?["aspectRatio"] as? [String: Any])?["max"] as? Int == 4032)
+            let label = device["label"] as? String ?? ""
+            let rear = label.hasPrefix("Back")
+            if rear {
+                #expect(settings?["torch"] as? Bool == false)
+            } else {
+                #expect(settings?["torch"] == nil)
+            }
+            let camera = DeviceAuditProfile.iPhone.cameras.first { $0.label == label }
+            #expect(camera != nil)
+            #expect(camera?.resolveMode(width: nil, height: nil, aspect: nil) == AuditMode(width: 640, height: 480))
         }
+        let frontKeys = ((gum?["facingUser"] as? [String: Any])?["tracks"] as? [[String: Any]])?.first?["settings"] as? [String: Any]
+        #expect(frontKeys?["torch"] == nil)
         let script = StyleSheetProvider.patchScript(stealth: .default)
         #expect(script.contains("if(devId)"))
         #expect(script.contains("outW=480;outH=640;"))
         #expect(script.contains("outW=640;outH=480;"))
         #expect(script.contains("ticket!==gs()._openTicket"))
+        #expect(script.contains("interfaceIsPortrait()"))
+        #expect(script.contains("capW!==null&&outW>capW"))
     }
 }

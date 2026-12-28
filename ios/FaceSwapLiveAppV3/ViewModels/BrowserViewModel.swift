@@ -746,6 +746,7 @@ final class BrowserViewModel {
             }
         }
 
+        lines.append("if(s._lv&&s._refit){try{s._refit();}catch(eR){}}")
         lines.append("}")
         lines.append("try{navigator.mediaDevices.dispatchEvent(new Event('devicechange'));}catch(e){}")
         lines.append("})();")
@@ -769,8 +770,21 @@ final class BrowserViewModel {
         let vs = variantMapJS(facing: facing, slot: slot)
         switch sourceType(facing: facing, slot: slot) {
         case .image:
-            guard let img = previewImage(facing: facing, slot: slot),
-                  let data = resizeForWeb(img, facing: facing).jpegData(compressionQuality: 0.85) else { return nil }
+            guard let img = previewImage(facing: facing, slot: slot) else { return nil }
+            let key = facing == .back ? "back" : "front"
+            let frame: UIImage
+            if negotiatedWidth > 0, negotiatedHeight > 0,
+               let prepared = CaptureBank.shared.prepared(
+                facing: key,
+                slot: slot,
+                width: negotiatedWidth,
+                height: negotiatedHeight
+               ) {
+                frame = prepared
+            } else {
+                frame = resizeForWeb(img, facing: facing)
+            }
+            guard let data = frame.jpegData(compressionQuality: 0.85) else { return nil }
             if facing == .back {
                 imageSchemeHandler.setBackSourceImage(img, slot: slot)
             }

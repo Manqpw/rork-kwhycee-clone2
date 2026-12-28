@@ -38,6 +38,10 @@ nonisolated struct MediaRequestPrompt: Sendable, Identifiable {
     var requestedWidth: Int?
     var requestedHeight: Int?
     var requestedFrameRate: Double?
+    /// Pinned `deviceId` from the page request, when the site named one.
+    var requestedDeviceId: String?
+    /// Label of the audited camera that pinned id selects, when the page named one.
+    var requestedCameraLabel: String?
     /// The size was pinned with a hard constraint (`exact` / `min`), so the
     /// engine answers it verbatim — a loose ask is the one the sensor turn
     /// reshapes.
