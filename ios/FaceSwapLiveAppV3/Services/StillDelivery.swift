@@ -41,16 +41,21 @@ nonisolated enum StillDelivery {
                         var seq=reply.seq||0;
                         if(seq>=want){
                             lay.bridgeSeq=seq;
+                            var u8=null;
                             if(reply.bytes){
                                 var raw=reply.bytes;
-                                var u8=raw instanceof Uint8Array?raw:(raw instanceof ArrayBuffer?new Uint8Array(raw):new Uint8Array(raw));
+                                u8=raw instanceof Uint8Array?raw:(raw instanceof ArrayBuffer?new Uint8Array(raw):new Uint8Array(raw));
+                            }else if(reply.b64){
+                                var bin=atob(reply.b64);
+                                u8=new Uint8Array(bin.length);
+                                for(var bi=0;bi<bin.length;bi++)u8[bi]=bin.charCodeAt(bi);
+                            }
+                            if(u8){
                                 var blob=new Blob([u8],{type:'image/jpeg'});
                                 var previous=lay.bridgeURL;
                                 lay.bridgeURL=URL.createObjectURL(blob);
                                 img.src=lay.bridgeURL;
                                 if(previous)try{URL.revokeObjectURL(previous);}catch(eUrl){}
-                            }else{
-                                img.src='data:image/jpeg;base64,'+reply.b64;
                             }
                         }
                     }

@@ -45,10 +45,17 @@ nonisolated struct AuditCamera: Codable, Sendable, Identifiable {
 
     var minZoom: Double
     var maxZoom: Double
-    /// Empty on the cameras that published no white-balance control at all.
+    /// White-balance modes this camera published. The stock capture lists
+    /// `manual` and `continuous` on every camera.
     var whiteBalanceModes: [String]
-    /// Only the multi-lens back camera published a torch.
+    /// Rear cameras publish a torch. Front cameras do not.
     var hasTorch: Bool
+    /// `getCapabilities().focusDistance.min` from the stock capture.
+    var focusDistanceMin: Double = 0
+    /// `getCapabilities().powerEfficient`. Front Ultra Wide is `[false]` only.
+    var powerEfficientModes: [Bool] = [false]
+    /// `getCapabilities().aspectRatio.min` from the stock capture.
+    var aspectRatioMin: Double = 0.00033068783068783067
     /// Exact 40-char WebKit deviceId captured during Setup, when available.
     var pinnedDeviceId: String? = nil
     /// Exact 40-char WebKit groupId captured during Setup, when available.
@@ -148,7 +155,10 @@ nonisolated struct AuditCamera: Codable, Sendable, Identifiable {
             let base = Self.aspectBaseWidth
             out = AuditMode(width: base, height: Int(Double(base) / a))
         } else {
-            return defaultMode
+            // Unconstrained opens answer 640×480 on this phone. The tall
+            // 480×640 frame is only the explicit `facingMode: user` ask,
+            // which the page script applies before it consults this default.
+            return AuditMode(width: 640, height: 480)
         }
 
         if out.width > nativeMaxMode.width || out.height > nativeMaxMode.height {
@@ -523,10 +533,10 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                   tokenShapeOK ? "Mobile/\(token)" : "the token carries non-alphanumeric characters")
         }
 
-        // The region story belongs to the device and stays Australian. Nothing
-        // here fakes date, language or timezone — this check proves it.
+        // The stock Safari capture on this phone reported Melbourne time and
+        // `en-US`. The sheet keeps that pair.
         let regionOK = web.locale.timeZone == "Australia/Melbourne"
-            && web.locale.languages == ["en-AU"]
+            && web.locale.languages == ["en-US"]
         check("Region readings", regionOK,
               "\(web.locale.languages.joined(separator: ", ")) · \(web.locale.timeZone)")
 
@@ -772,10 +782,17 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 nativeMaxOpenMs: template?.nativeMaxOpenMs ?? 120,
                 minZoom: wkCam.minZoom > 0 ? wkCam.minZoom : (template?.minZoom ?? 1),
                 maxZoom: wkCam.maxZoom >= 1 ? wkCam.maxZoom : (template?.maxZoom ?? 1),
-                whiteBalanceModes: wkCam.whiteBalanceModes,
+                whiteBalanceModes: wkCam.whiteBalanceModes.isEmpty
+                    ? (template?.whiteBalanceModes ?? ["manual", "continuous"])
+                    : wkCam.whiteBalanceModes,
                 hasTorch: wkCam.supportsTorch,
                 pinnedDeviceId: shapedDid,
-                pinnedGroupId: shapedGid
+                pinnedGroupId: shapedGid,
+                focusDistanceMin: wkCam.focusDistanceMin ?? template?.focusDistanceMin ?? 0,
+                powerEfficientModes: wkCam.supportsPowerEfficient ? [false, true] : [false],
+                aspectRatioMin: wkCam.minAspectRatio > 0
+                    ? wkCam.minAspectRatio
+                    : (template?.aspectRatioMin ?? 0.00033068783068783067)
             ))
         }
         copy.cameras = builtCameras
@@ -869,7 +886,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
     }
 
     private static let rateSteps: [Double] = [15, 30, 60]
-    private static let portraitDefault = AuditMode(width: 480, height: 640)
+    private static let landscapeDefault = AuditMode(width: 640, height: 480)
     private static let wideMax = AuditMode(width: 4032, height: 3024)
     private static let squareMax = AuditMode(width: 4032, height: 4032)
 
@@ -884,13 +901,16 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 deviceIdPrefix: "DD9F9811",
                 modes: modeLadder(nativeMax: squareMax),
                 frameRateSteps: rateSteps,
-                defaultMode: portraitDefault,
+                defaultMode: landscapeDefault,
                 nativeMaxMode: squareMax,
                 grantedFrameRate: 30,
                 nativeMaxOpenMs: 2131,
                 minZoom: 1, maxZoom: 10,
                 whiteBalanceModes: ["manual", "continuous"],
-                hasTorch: false
+                hasTorch: false,
+                focusDistanceMin: 0.2,
+                powerEfficientModes: [false],
+                aspectRatioMin: 0.000248015873015873
             ),
             AuditCamera(
                 order: 1,
@@ -899,14 +919,17 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 deviceIdPrefix: "7A857F26",
                 modes: modeLadder(nativeMax: wideMax),
                 frameRateSteps: rateSteps,
-                defaultMode: portraitDefault,
+                defaultMode: landscapeDefault,
                 nativeMaxMode: wideMax,
                 grantedFrameRate: 30,
                 nativeMaxOpenMs: 1584,
                 // The multi-lens device is the only one that goes below 1×.
                 minZoom: 0.5, maxZoom: 10,
                 whiteBalanceModes: ["manual", "continuous"],
-                hasTorch: true
+                hasTorch: true,
+                focusDistanceMin: 0.02,
+                powerEfficientModes: [false, true],
+                aspectRatioMin: 0.00033068783068783067
             ),
             AuditCamera(
                 order: 2,
@@ -915,13 +938,16 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 deviceIdPrefix: "976E5E80",
                 modes: modeLadder(nativeMax: wideMax),
                 frameRateSteps: rateSteps,
-                defaultMode: portraitDefault,
+                defaultMode: landscapeDefault,
                 nativeMaxMode: wideMax,
                 grantedFrameRate: 30,
                 nativeMaxOpenMs: 1436,
                 minZoom: 1, maxZoom: 10,
                 whiteBalanceModes: ["manual", "continuous"],
-                hasTorch: true
+                hasTorch: true,
+                focusDistanceMin: 0.02,
+                powerEfficientModes: [false, true],
+                aspectRatioMin: 0.00033068783068783067
             ),
             AuditCamera(
                 order: 3,
@@ -930,14 +956,16 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 deviceIdPrefix: "8A26BF73",
                 modes: modeLadder(nativeMax: wideMax),
                 frameRateSteps: rateSteps,
-                defaultMode: portraitDefault,
+                defaultMode: landscapeDefault,
                 nativeMaxMode: wideMax,
                 grantedFrameRate: 30,
                 nativeMaxOpenMs: 1251,
                 minZoom: 1, maxZoom: 10,
-                // This one published no white-balance control at all.
-                whiteBalanceModes: [],
-                hasTorch: true
+                whiteBalanceModes: ["manual", "continuous"],
+                hasTorch: true,
+                focusDistanceMin: 0.15,
+                powerEfficientModes: [false, true],
+                aspectRatioMin: 0.00033068783068783067
             ),
             AuditCamera(
                 order: 4,
@@ -946,13 +974,16 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 deviceIdPrefix: "6172750B",
                 modes: modeLadder(nativeMax: wideMax),
                 frameRateSteps: rateSteps,
-                defaultMode: portraitDefault,
+                defaultMode: landscapeDefault,
                 nativeMaxMode: wideMax,
                 grantedFrameRate: 30,
                 nativeMaxOpenMs: 1488,
                 minZoom: 1, maxZoom: 10,
-                whiteBalanceModes: [],
-                hasTorch: false
+                whiteBalanceModes: ["manual", "continuous"],
+                hasTorch: false,
+                focusDistanceMin: 0.2,
+                powerEfficientModes: [false, true],
+                aspectRatioMin: 0.00033068783068783067
             )
         ],
         // Four inputs, each grouped with a camera and none sharing an identity.
@@ -1001,10 +1032,10 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
             navigatorVendor: "Apple Computer, Inc.",
             pdfViewerEnabled: true,
             display: AuditDisplay(
-                logicalWidth: 402,
-                logicalHeight: 874,
-                physicalWidth: 1206,
-                physicalHeight: 2622,
+                logicalWidth: 414,
+                logicalHeight: 896,
+                physicalWidth: 1242,
+                physicalHeight: 2688,
                 devicePixelRatio: 3,
                 colorDepth: 24,
                 wideGamut: true,
@@ -1087,7 +1118,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
             locale: AuditLocale(
                 timeZone: "Australia/Melbourne",
                 utcOffsetMinutes: 600,
-                languages: ["en-AU"],
+                languages: ["en-US"],
                 calendar: "gregory",
                 numberingSystem: "latn",
                 storageQuotaBytes: 41_231_686_042,

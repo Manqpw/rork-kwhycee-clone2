@@ -184,12 +184,12 @@ struct VersionTruthTests {
         #expect(disagreement?.passed == false)
     }
 
-    @Test func theRegionCheckHoldsTheAustralianTruth() {
+    @Test func theRegionCheckHoldsTheStockCaptureLanguage() {
         let results = DeviceAuditProfile.iPhone.crossCheck()
         let region = results.first { $0.name == "Region readings" }
         #expect(region?.passed == true)
         #expect(DeviceAuditProfile.iPhone.web.locale.timeZone == "Australia/Melbourne")
-        #expect(DeviceAuditProfile.iPhone.web.locale.languages == ["en-AU"])
+        #expect(DeviceAuditProfile.iPhone.web.locale.languages == ["en-US"])
     }
 
     @Test func aRegionDriftFailsTheRegionCheck() {
@@ -398,8 +398,9 @@ struct VersionTruthTests {
         #expect(script.contains("out.aspectRatio={min:"))
         #expect(!script.contains("out.resizeMode="))
         #expect(script.contains("out.backgroundBlur=[false];"))
-        #expect(script.contains("out.powerEfficient=[false];"))
-        #expect(script.contains("['continuous','manual','single-shot']"))
+        #expect(script.contains("out.powerEfficient=(cam&&cam.pe&&cam.pe.length)?cam.pe.slice():[false];"))
+        #expect(script.contains("['manual','continuous']"))
+        #expect(!script.contains("single-shot"))
     }
 
     /// The page's sensor-and-lens layer must mirror `FrameRigMath` constant
@@ -592,7 +593,8 @@ struct VersionTruthTests {
 
         // 5. Fallback canvas track disguise + conditional whiteBalanceMode + live zoom.
         #expect(script.contains("function disguiseCanvasTrack(trk){"))
-        #expect(script.contains("if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode="))
+        #expect(script.contains("if(!cam||!cam.wb||cam.wb.length){"))
+        #expect(script.contains("wbMode='continuous'"))
         #expect(script.contains("out.zoom=isEnv?(s.lzb||1):(s.lzf||1);"))
     }
 

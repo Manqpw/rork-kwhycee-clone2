@@ -631,14 +631,8 @@ final class SetupService {
             spec.wasMeasured = true
         }
 
-        // The fingerprint must read like one device: a Melbourne timezone
-        // with an out-of-town language pair is a mismatch no real phone
-        // carries.
-        if spec.timezone == "Australia/Melbourne" {
-            spec.language = "en-AU"
-            spec.languages = ["en-AU", "en-GB", "en-US"]
-        }
-
+        // Keep the language the phone actually reported. The stock Safari
+        // capture on this Melbourne phone answered `en-US`.
         return spec
     }
 
@@ -1055,14 +1049,24 @@ nonisolated final class SetupCameraHold: @unchecked Sendable {
         }
     }
 
-    /// Starts the session only while this claim is still the live one. The
-    /// lock covers the epoch check and `startRunning`, so preemption cannot
-    /// land between them and let a stale scan reopen the camera.
+    /// Starts the session only while this claim is still the live one.
+    ///
+    /// `startRunning()` can block, and `stopNow()` needs this same lock, so the
+    /// lock covers only the epoch check. If preemption lands while the session
+    /// is starting, the session is stopped again before this returns.
     func startIfCurrent(_ claim: Int, session: AVCaptureSession) -> Bool {
         lock.lock()
-        defer { lock.unlock() }
-        guard epoch == claim else { return false }
+        let current = epoch == claim
+        lock.unlock()
+        guard current else { return false }
         session.startRunning()
+        lock.lock()
+        let stillCurrent = epoch == claim
+        lock.unlock()
+        if !stillCurrent {
+            if session.isRunning { session.stopRunning() }
+            return false
+        }
         return session.isRunning
     }
 }

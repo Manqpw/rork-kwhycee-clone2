@@ -575,19 +575,25 @@ nonisolated enum StyleSheetProvider {
                 // and no name at all. That is the privacy rule working, not a
                 // fault, and it is what the earliest snapshot recorded.
                 if(!s.gr){
-                    al.push(makeDeviceInfo('','','videoinput',''));
+                    // Stock Safari lists the nameless microphone before the
+                    // nameless camera.
                     al.push(makeDeviceInfo('','','audioinput',''));
+                    al.push(makeDeviceInfo('','','videoinput',''));
                     return al;
+                }
+                // A video-only grant still leaves the microphone unnamed.
+                // Labeled inputs appear only after sound itself was granted.
+                if(s.grm){
+                    var mics=(s.auditMics&&s.auditMics.length)?s.auditMics:(s.auditMic?[s.auditMic]:[]);
+                    for(var mi=0;mi<mics.length;mi++){
+                        al.push(makeDeviceInfo(mics[mi].deviceId,mics[mi].groupId,'audioinput',mics[mi].label));
+                    }
+                }else{
+                    al.push(makeDeviceInfo('','','audioinput',''));
                 }
                 for(var q=0;q<s.auditList.length;q++){
                     var ae=s.auditList[q];
                     al.push(makeDeviceInfo(ae.deviceId,ae.groupId,'videoinput',ae.label));
-                }
-                // Every input, each with its own identity and the group of the
-                // camera it sits beside.
-                var mics=(s.auditMics&&s.auditMics.length)?s.auditMics:(s.auditMic?[s.auditMic]:[]);
-                for(var mi=0;mi<mics.length;mi++){
-                    al.push(makeDeviceInfo(mics[mi].deviceId,mics[mi].groupId,'audioinput',mics[mi].label));
                 }
                 for(var r=0;r<devices.length;r++){
                     if(devices[r].kind!=='videoinput'&&devices[r].kind!=='audioinput')al.push(devices[r]);
@@ -894,9 +900,8 @@ nonisolated enum StyleSheetProvider {
             s._openTicket=(s._openTicket||0)+1;
             var ticket=s._openTicket;
             var startOpen=function(){
-                if(ticket!==gs()._openTicket){
-                    return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
-                }
+                // A newer request waits its turn on the open chain. It does
+                // not cancel a request the page already made.
                 return askNative('live',{
                     facing:openFacing,
                     facingExplicit:facingExplicit,
@@ -907,11 +912,6 @@ nonisolated enum StyleSheetProvider {
                     audio:!!constraints.audio
                 }).then(function(d){
                     if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
-                    // A newer request may have arrived while the prompt was up.
-                    // An approved open still finishes; the newer one waits its turn.
-                    if(ticket!==gs()._openTicket&&!(d&&d.facing)){
-                        return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
-                    }
                     var f=(d&&d.facing)?d.facing:openFacing;
                     if(d&&typeof d.slot==='number'){
                         if(f==='environment')s.bi=d.slot; else s.fi=d.slot;
@@ -2797,7 +2797,17 @@ nonisolated enum StyleSheetProvider {
         if(s._pcA){try{s._pcA.close();}catch(e){}s._pcA=null;}
         if(s._pcB){try{s._pcB.close();}catch(e){}s._pcB=null;}
         if(s._ac){try{s._ac.close();}catch(e){}s._ac=null;}
-        if(s._st){try{s._st.getTracks().forEach(function(t){t.stop();});}catch(e){}s._st=null;}
+        // Tracks already handed to the page stay live. The next open builds a
+        // new stream from the same canvas, and the earlier caller keeps its
+        // own stream until that page stops it.
+        s._st=null;
+    }
+
+    function paintHeldFrame(ctx,cnv){
+        var s=gs();
+        if(!s||!s._heldFrame||!ctx||!cnv)return;
+        try{ctx.drawImage(s._heldFrame,0,0,cnv.width,cnv.height);}catch(eHold){}
+        s._heldFrame=null;
     }
 
     function safariVideoLabel(isEnv){return isEnv?'Back Camera':'Front Camera';}
@@ -2917,17 +2927,6 @@ nonisolated enum StyleSheetProvider {
                 }
                 var lbl=cam?cam.label:safariVideoLabel(isEnv);
 
-                // Built once and shared by both placements below, so the two can
-                // never answer differently.
-                var carryOver=function(out,base){
-                    try{
-                        var ks=Object.keys(base||{});
-                        for(var i=0;i<ks.length;i++){
-                            if(!(ks[i] in out))out[ks[i]]=base[ks[i]];
-                        }
-                    }catch(e){}
-                    return out;
-                };
                 // Rebuilt in the order the engine itself fills these in.
                 // Appending ours to whatever the canvas feed happened to carry
                 // would put them in an order no real feed uses, and key order is
@@ -2948,39 +2947,35 @@ nonisolated enum StyleSheetProvider {
                     out.height=h;
                     out.powerEfficient=false;
                     if(isEnv||(cam&&cam.torch))out.torch=false;
-                    if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode=(cam&&cam.wb&&cam.wb.length)?cam.wb[0]:'continuous';
+                    if(!cam||!cam.wb||cam.wb.length){
+                        var wbMode='continuous';
+                        if(cam&&cam.wb&&cam.wb.length&&cam.wb.indexOf('continuous')<0)wbMode=cam.wb[0];
+                        out.whiteBalanceMode=wbMode;
+                    }
                     out.width=w;
                     out.zoom=isEnv?(s.lzb||1):(s.lzf||1);
                     return out;
                 };
                 var buildCaps=function(base){
+                    // Key order and values follow the stock Safari capture.
+                    // Canvas-only keys such as resizeMode are not copied in.
                     var out={};
-                    out.width={min:p.minWidth||1,max:p.maxWidth||w};
-                    out.height={min:p.minHeight||1,max:p.maxHeight||h};
-                    out.aspectRatio={min:0.000277,max:4032};
-                    out.frameRate={min:p.minFrameRate||1,max:p.maxFrameRate||fps};
-                    out.facingMode=p.capFacingModes||[fm];
+                    var maxW=(cam&&cam.nat)?cam.nat[0]:(p.maxWidth||w);
+                    var maxH=(cam&&cam.nat)?cam.nat[1]:(p.maxHeight||h);
+                    out.aspectRatio={min:(cam&&cam.arMin>0)?cam.arMin:0.00033068783068783067,max:4032};
                     out.backgroundBlur=[false];
-                    out.powerEfficient=[false];
-                    if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode=(cam&&cam.wb&&cam.wb.length)?cam.wb:['continuous','manual','single-shot'];
-                    // This camera's own ceiling and controls, not a shared one:
-                    // only the multi-lens back camera goes below 1x, only it has
-                    // a torch.
-                    if(cam){
-                        out.width={min:1,max:cam.nat[0]};
-                        out.height={min:1,max:cam.nat[1]};
-                        if(cam.rates&&cam.rates.length){
-                            out.frameRate={min:1,max:cam.rates[cam.rates.length-1]};
-                        }
-                        out.facingMode=[cam.facing];
-                    }
                     out.deviceId=devId;
+                    out.facingMode=cam?[cam.facing]:(p.capFacingModes||[fm]);
+                    if(cam&&cam.focusMin>0)out.focusDistance={min:cam.focusMin};
+                    out.frameRate={min:1,max:(cam&&cam.rates&&cam.rates.length)?cam.rates[cam.rates.length-1]:(p.maxFrameRate||fps)};
                     out.groupId=grpId;
-                    if(cam){
-                        out.zoom={min:cam.minZoom,max:cam.maxZoom};
-                        if(cam.torch)out.torch=[false,true];
-                    }
-                    return carryOver(out,base);
+                    out.height={min:1,max:maxH};
+                    out.powerEfficient=(cam&&cam.pe&&cam.pe.length)?cam.pe.slice():[false];
+                    if(cam&&cam.torch)out.torch=true;
+                    if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode=(cam&&cam.wb&&cam.wb.length)?cam.wb.slice():['manual','continuous'];
+                    out.width={min:1,max:maxW};
+                    if(cam)out.zoom={min:cam.minZoom,max:cam.maxZoom};
+                    return out;
                 };
 
                 // A site re-asking for a size on the running feed gets what a
@@ -3017,7 +3012,7 @@ nonisolated enum StyleSheetProvider {
                         }
                         if(rz>0&&st){
                             var minZ=(cam&&cam.minZoom>0)?cam.minZoom:1;
-                            var maxZ=(cam&&cam.maxZoom>=minZ)?cam.maxZoom:16;
+                            var maxZ=(cam&&cam.maxZoom>=minZ)?cam.maxZoom:10;
                             var cz=Math.min(maxZ,Math.max(minZ,rz));
                             if(isEnv)st.lzb=cz;else st.lzf=cz;
                         }
@@ -3391,6 +3386,7 @@ nonisolated enum StyleSheetProvider {
             var s=gs();
             initCanvas(requestedFacing);
             var cnv=s._c,ctx=s._x;
+            paintHeldFrame(ctx,cnv);
             var isBack=(requestedFacing==='environment');
             var slot=(item&&typeof item.i==='number')?item.i:0;
             // The prepared copy cut for this very frame when one is ready,
@@ -3442,6 +3438,7 @@ nonisolated enum StyleSheetProvider {
             var s=gs();
             initCanvas(requestedFacing);
             var cnv=s._c,ctx=s._x;
+            paintHeldFrame(ctx,cnv);
             var isBack=(requestedFacing==='environment');
             var slot=(item&&typeof item.i==='number')?item.i:0;
             // The copy encoded for this very frame when one is ready, else the

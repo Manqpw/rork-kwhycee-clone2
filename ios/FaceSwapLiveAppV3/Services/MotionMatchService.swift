@@ -540,20 +540,23 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
         lock.lock()
         samples = []
         previous = nil
-        if cancelled {
-            lock.unlock()
+        let stoppedBeforeStart = cancelled
+        lock.unlock()
+        if stoppedBeforeStart {
             throw NSError(domain: "fsl.motion", code: 3)
         }
-        // Hold the lock across `startRunning` so `stop()` cannot slip in
-        // after the cancel check and before the camera actually opens.
+        // `stop()` needs this lock, and `startRunning()` can block, so the
+        // camera opens with the lock released. A cancel that lands during
+        // startup is noticed immediately afterwards and the session is stopped.
         session.startRunning()
-        if cancelled || !session.isRunning {
-            lock.unlock()
+        lock.lock()
+        let stoppedDuringStart = cancelled || !session.isRunning
+        if !stoppedDuringStart { running = true }
+        lock.unlock()
+        if stoppedDuringStart {
             if session.isRunning { session.stopRunning() }
             throw NSError(domain: "fsl.motion", code: 3)
         }
-        running = true
-        lock.unlock()
     }
 
     func snapshotAndStop() -> [MotionMatchService.ShiftSample] {

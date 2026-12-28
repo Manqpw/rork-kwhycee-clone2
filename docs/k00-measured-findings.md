@@ -62,9 +62,9 @@ Only Back Dual Wide reports zoom min 0.5. Safari’s `getCapabilities().aspectRa
 
 ## Still open
 
-- `screen` 414×896 vs plan lock 402×874. `window.innerWidth` is 402. Confirm this is the iPhone 17 from the debug bundles (Display Zoom / model).
-- Language is `en-US`; app currently locks `en-AU`.
 - Second-origin recapture still needed to prove K-53 salt.
 - Optional: audio+video grant so mic ids appear.
+
+The audit sheet now follows this capture for screen `414×896` and language `en-US`. `window.innerWidth` stays the live viewport value `402` and is not rewritten.
 
 Fingerprint tickets must read this JSON. Do not invent values.

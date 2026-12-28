@@ -294,30 +294,11 @@ struct BrowserWebContainer: UIViewRepresentable {
             _ webView: WKWebView,
             didStartProvisionalNavigation navigation: WKNavigation!
         ) {
-            // Keep the current document token until commit. A provisional load
-            // can fail and leave this page on screen, still sending camera pings.
+            // Keep the current document token and the live camera until commit.
+            // A provisional load can fail and leave this page on screen, still
+            // sending camera pings. Clearing the feed here would strand that
+            // page with a camera the app no longer believes is open.
             viewModel?.bumpPipelineDocumentGeneration()
-            let vm = viewModel
-            Task { @MainActor in
-                // The page a waiting card belonged to is going away, so the card must
-                // go with it. The old page is never left hanging: it proceeds on its
-                // own defaults as soon as the hold runs out.
-                vm?.discardPendingPrompt()
-                vm?.discardPendingMotionPrompt()
-                vm?.activeStreamFacing = nil
-                vm?.isLiveStreamActive = false
-                vm?.motionEasedLevel = 0
-                vm?.stopMotionFeed()
-                vm?.resetInjectSessionForNewDocument()
-                // The page is going away: its status answers and health belonged
-                // to it, so the indicator drops back until the next page
-                // proves itself.
-                vm?.notePipelinePageChange()
-                // Do not release the camera here. A provisional load can fail
-                // and leave the current page on screen, still holding the
-                // device. The claim drops in `didCommit`, once the old
-                // document is actually gone.
-            }
             HostTelemetryHub.shared.record(
                 .web,
                 code: "nav_provisional",
@@ -345,6 +326,16 @@ struct BrowserWebContainer: UIViewRepresentable {
             )
             let vm = viewModel
             Task { @MainActor in
+                // The previous document is gone. Drop its prompt, feed flags,
+                // and health, then apply the site the new document belongs to.
+                vm?.discardPendingPrompt()
+                vm?.discardPendingMotionPrompt()
+                vm?.activeStreamFacing = nil
+                vm?.isLiveStreamActive = false
+                vm?.motionEasedLevel = 0
+                vm?.stopMotionFeed()
+                vm?.resetInjectSessionForNewDocument()
+                vm?.notePipelinePageChange()
                 // Earliest point the new document really exists. Anything that
                 // belongs to one site has to land here rather than in the shared
                 // document-start script, which is built before the app knows

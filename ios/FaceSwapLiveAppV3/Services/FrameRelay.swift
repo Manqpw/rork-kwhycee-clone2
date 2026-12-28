@@ -28,7 +28,11 @@ final class FrameRelay {
         framesServed = 0
     }
 
-    /// Reply body for `WKScriptMessageHandlerWithReply`. JPEG bytes, not base64.
+    /// Reply body for `WKScriptMessageHandlerWithReply`.
+    ///
+    /// WebKit only serializes numbers, strings, dates, arrays, and dictionaries.
+    /// Raw `Data` makes the page promise reject, so the JPEG travels as base64
+    /// and the page turns it back into a blob.
     func reply(after requested: Int, generation: Int = 0) -> [String: Any]? {
         guard let jpeg, seq > 0 else { return nil }
         // Page open generation and native media generation are different
@@ -37,7 +41,7 @@ final class FrameRelay {
         framesServed += 1
         return [
             "seq": seq,
-            "bytes": jpeg,
+            "b64": jpeg.base64EncodedString(),
         ]
     }
 }

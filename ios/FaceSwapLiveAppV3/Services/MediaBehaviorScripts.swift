@@ -188,7 +188,10 @@ extension StyleSheetProvider {
             + "nat:[\(camera.nativeMaxMode.width),\(camera.nativeMaxMode.height)],"
             + "fps:\(Int(camera.grantedFrameRate)),openMs:\(Int(camera.nativeMaxOpenMs)),"
             + "minZoom:\(camera.minZoom),maxZoom:\(camera.maxZoom),"
-            + "wb:[\(wb)],torch:\(camera.hasTorch)}"
+            + "wb:[\(wb)],torch:\(camera.hasTorch),"
+            + "focusMin:\(jsNumber(camera.focusDistanceMin, decimals: 4)),"
+            + "pe:[\(camera.powerEfficientModes.map { $0 ? "true" : "false" }.joined(separator: ","))],"
+            + "arMin:\(jsNumber(camera.aspectRatioMin, decimals: 20))}"
     }
 
     /// Codec and media-environment answers taken from the audit sheet while

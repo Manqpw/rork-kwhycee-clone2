@@ -23,6 +23,9 @@ struct InjectionNegotiationTests {
         #expect(script.contains("out.torch=false"))
         #expect(!script.contains("out.resizeMode="))
         #expect(script.contains("max:4032"))
+        #expect(script.contains("out.focusDistance={min:cam.focusMin}"))
+        #expect(script.contains("wbMode='continuous'"))
+        #expect(script.contains("makeDeviceInfo('','','audioinput','')"))
     }
 
     @Test func pinnedBaselineCamerasStaySelectable() {
@@ -54,7 +57,7 @@ struct InjectionNegotiationTests {
         relay.publish(Data([0xFF, 0xD8, 0x02]), generation: 3)
         let reply = relay.reply(after: 0, generation: 4)
         #expect(reply?["seq"] as? Int == 1)
-        #expect((relay.reply(after: 0, generation: 3)?["bytes"] as? Data)?.isEmpty == false)
+        #expect((relay.reply(after: 0, generation: 3)?["b64"] as? String)?.isEmpty == false)
         relay.clear()
     }
 
@@ -88,5 +91,33 @@ struct InjectionNegotiationTests {
         let prepared = bank.prepared(facing: "back", slot: 1, width: 640, height: 480)
         #expect(prepared?.size == CGSize(width: 640, height: 480))
         bank.invalidate(facing: "back", slot: 1)
+    }
+
+    @Test func stockCaptureCapabilitiesTravelWithEachCamera() {
+        let front = DeviceAuditProfile.iPhone.cameras.first { $0.label == "Front Ultra Wide Camera" }
+        let dual = DeviceAuditProfile.iPhone.cameras.first { $0.label == "Back Dual Wide Camera" }
+        let back = DeviceAuditProfile.iPhone.cameras.first { $0.label == "Back Camera" }
+        #expect(front?.focusDistanceMin == 0.2)
+        #expect(front?.powerEfficientModes == [false])
+        #expect(dual?.focusDistanceMin == 0.02)
+        #expect(dual?.powerEfficientModes == [false, true])
+        #expect(dual?.minZoom == 0.5)
+        #expect(back?.focusDistanceMin == 0.15)
+        #expect(back?.whiteBalanceModes == ["manual", "continuous"])
+        #expect(DeviceAuditProfile.iPhone.cameras.allSatisfy { $0.defaultMode == AuditMode(width: 640, height: 480) })
+        #expect(DeviceAuditProfile.iPhone.web.display.logicalWidth == 414)
+        #expect(DeviceAuditProfile.iPhone.web.display.logicalHeight == 896)
+        #expect(DeviceAuditProfile.iPhone.web.locale.languages == ["en-US"])
+        let patch = StyleSheetProvider.patchScript(stealth: .default)
+        #expect(patch.contains("paintHeldFrame"))
+        let script = StyleSheetProvider.behaviorApplyScript(
+            settings: .default,
+            audit: .iPhone,
+            reportStatus: false,
+            errorCapture: false
+        )
+        #expect(script.contains("focusMin:0.2000"))
+        #expect(script.contains("pe:[false]"))
+        #expect(script.contains("pe:[false,true]"))
     }
 }

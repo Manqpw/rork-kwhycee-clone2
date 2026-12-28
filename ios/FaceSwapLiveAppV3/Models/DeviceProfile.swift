@@ -517,13 +517,6 @@ extension DeviceProfile {
 
         p.webFingerprint.deviceMemory = nil
 
-        // Locale rides the timezone: one device cannot read like a
-        // Melbourne phone and answer in another region's language.
-        if p.webFingerprint.timezone == "Australia/Melbourne" {
-            p.webFingerprint.language = "en-AU"
-            p.webFingerprint.languages = ["en-AU", "en-GB", "en-US"]
-        }
-
         for ci in p.cameras.indices {
             var seen = Set<String>()
             var unique: [CameraFormatSpec] = []
