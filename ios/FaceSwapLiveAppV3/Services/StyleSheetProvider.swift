@@ -3515,7 +3515,7 @@ nonisolated enum StyleSheetProvider {
                         var cw=cnv.width,ch=cnv.height;
                         var p=isBack?(s.bp||s.fp||{}):(s.fp||{});
                         var fps=p.frameRate||30;
-                        var lay={k:'v',vid:vid,src:vidUrl,vsrc:loadSrc,blob:blob,slot:slot,z:liveZoomFor(isBack)};
+                        var lay={k:'v',vid:vid,src:vidUrl,vsrc:loadSrc,blob:blob,slot:slot,z:liveZoomFor(isBack),facing:requestedFacing};
                         paintLayer(lay,ctx,cw,ch,{clear:true,alpha:1});
                         var st=cnv.captureStream(fps);
                         s._pendingSt=st;
@@ -3611,8 +3611,8 @@ nonisolated enum StyleSheetProvider {
     function relayoutLayer(lay,cw,ch){
         var s=gs();
         if(!s||!lay)return;
-        var lv=s._lv;
-        var isBack=!!(lv&&lv.facing==='environment');
+        var lv=s._pendingLv||s._lv;
+        var isBack=lay.facing?lay.facing==='environment':!!(lv&&lv.facing==='environment');
         var z=liveZoomFor(isBack);
         if(lay.k==='v'){lay.z=z;return;}
         if(!lay.img)return;
@@ -3877,8 +3877,8 @@ nonisolated enum StyleSheetProvider {
             sp.onaudioprocess=function(){
                 try{
                     var st=gs();
-                    if(!st||!st.a||!st._lv){stopLoop(st);return;}
-                    var lv=st._lv;
+                    if(!st||!st.a||(!st._lv&&!st._pendingLv)){stopLoop(st);return;}
+                    var lv=st._lv||st._pendingLv;
                     if(!lv.nextAt||nowMs()>=lv.nextAt-1){liveLoop();}
                 }catch(e){}
             };
@@ -4737,6 +4737,10 @@ nonisolated enum StyleSheetProvider {
                 st._pendingLv=null;
                 st._pendingSt=null;
                 st._pendingVe=null;
+                try{if(st._pendingPcA)st._pendingPcA.close();}catch(ePendA){}
+                try{if(st._pendingPcB)st._pendingPcB.close();}catch(ePendB){}
+                st._pendingPcA=null;
+                st._pendingPcB=null;
                 st._endPrevious=null;
             }
             try{schedLoop();}catch(eLoop){}
