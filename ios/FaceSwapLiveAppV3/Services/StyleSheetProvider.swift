@@ -878,8 +878,16 @@ nonisolated enum StyleSheetProvider {
                 if(openSpan>1480)openSpan=1480;
                 return getVirtStream(facing).then(function(st){
                     var left=openSpan-(nowMs()-openAt);
-                    if(!(left>4))return st;
-                    return new Promise(function(res){setTimeout(function(){res(st);},left);});
+                    var handoff=function(){
+                        var state=gs();
+                        if(state&&state._endPrevious){
+                            try{state._endPrevious();}catch(eEnd){}
+                            state._endPrevious=null;
+                        }
+                        return st;
+                    };
+                    if(!(left>4))return handoff();
+                    return new Promise(function(res){setTimeout(function(){res(handoff());},left);});
                 }).then(function(st){
                     if(constraints.audio)addSilentAudio(st);
                     // Granted from here on: the device list gains its names and
@@ -2779,7 +2787,8 @@ nonisolated enum StyleSheetProvider {
         var s=gs();
         s._streamGen=(s._streamGen||0)+1;
         s._genTracks=0;
-        stopLoop(s);
+        // Leave the draw loop, clip, and audio context running until the
+        // replacement feed is handed to the page.
         if(s._prb){clearInterval(s._prb);s._prb=null;}
         // The warm relay pair goes down with everything else and is rebuilt
         // right away, so connections only ever appear outside a camera open.
@@ -2789,17 +2798,8 @@ nonisolated enum StyleSheetProvider {
         if(s._pcPt){try{s._pcPt.stop();}catch(e){}s._pcPt=null;}
         if(s._pcPiv){clearInterval(s._pcPiv);s._pcPiv=null;}
         try{prewarmPair();}catch(e){}
-        // Any handover in flight belongs to the feed being torn down.
-        if(s._fx){disposeLayer(s._fx.out);disposeLayer(s._fx.inc);s._fx=null;}
-        s._fxc=null;
-        if(s._lv){disposeLayer(s._lv.lay);s._lv=null;}
-        if(s._ve){try{s._ve.pause();s._ve.removeAttribute('src');s._ve.load();}catch(e){}s._ve=null;}
-        // The page may be holding the relayed receiver track. Leave that pair
-        // open until the replacement feed is ready; the open path closes it.
-        if(s._ac){try{s._ac.close();}catch(e){}s._ac=null;}
-        // Tracks already handed to the page stay live. The next open builds a
-        // new stream from the same canvas, and the earlier caller keeps its
-        // own stream until that page stops it.
+        // The live layer, clip, audio context, and page tracks stay up until
+        // the replacement feed is handed over. The open path releases them.
         s._st=null;
     }
 
@@ -4582,6 +4582,8 @@ nonisolated enum StyleSheetProvider {
         }catch(eHold){heldFrame=null;}
         var previousStream=s._st;
         var previousPcA=s._pcA,previousPcB=s._pcB;
+        var previousLive=s._lv,previousVideo=s._ve,previousAudio=s._ac;
+        var previousFade=s._fx;
         cleanup();
         if(heldFrame)s._heldFrame=heldFrame;
         var endPrevious=function(){
@@ -4590,11 +4592,32 @@ nonisolated enum StyleSheetProvider {
                 previousStream=null;
             }
             var st=gs();
+            if(previousFade){
+                try{disposeLayer(previousFade.out);disposeLayer(previousFade.inc);}catch(eFade){}
+                if(st&&st._fx===previousFade)st._fx=null;
+                previousFade=null;
+            }
+            if(previousLive){
+                try{disposeLayer(previousLive.lay);}catch(eLay){}
+                if(st&&st._lv===previousLive)st._lv=null;
+                previousLive=null;
+            }
+            if(previousVideo){
+                try{previousVideo.pause();previousVideo.removeAttribute('src');previousVideo.load();}catch(eVid){}
+                if(st&&st._ve===previousVideo)st._ve=null;
+            }
+            previousVideo=null;
+            if(previousAudio){
+                try{previousAudio.close();}catch(eAud){}
+                if(st&&st._ac===previousAudio)st._ac=null;
+            }
+            previousAudio=null;
             if(st&&st._pcA===previousPcA){st._pcA=null;st._pcB=null;}
             try{if(previousPcA)previousPcA.close();}catch(ePcA){}
             try{if(previousPcB)previousPcB.close();}catch(ePcB){}
             previousPcA=null;previousPcB=null;
         };
+        s._endPrevious=endPrevious;
         var prevIdx=isBack?(s.bi||0):(s.fi||0);
         var itemSide=isBack;
         var item=currentSeqItem(isBack);
@@ -4611,7 +4634,15 @@ nonisolated enum StyleSheetProvider {
         if(imgSrc)p=imageStream(requestedFacing,item,imgSrc);
         else if(vidSrc)p=videoStream(requestedFacing,item,vidSrc);
         else{
-            endPrevious();
+            // Nothing new to show. Put the previous feed back in charge.
+            s._st=previousStream;
+            s._lv=previousLive;
+            s._ve=previousVideo;
+            s._ac=previousAudio;
+            s._pcA=previousPcA;
+            s._pcB=previousPcB;
+            s._endPrevious=null;
+            try{schedLoop();}catch(eLoop){}
             return Promise.reject(new DOMException('Could not start video source','NotFoundError'));
         }
         return p.then(function(st){
@@ -4619,10 +4650,8 @@ nonisolated enum StyleSheetProvider {
                 try{st.getTracks().forEach(function(t){t.stop();});}catch(eStop){}
                 return Promise.reject(new DOMException('Could not start video source','AbortError'));
             }
-            // The replacement is ready. End the stream this open replaced so
-            // capture tracks do not pile up, without cutting the earlier feed
-            // off before the new one exists.
-            if(previousStream!==st)endPrevious();
+            // The caller ends the previous feed only after the open delay,
+            // when this stream is actually returned to the page.
             var servedIdx=itemSide?(s.bi||0):(s.fi||0);
             if(item&&typeof item.i==='number')servedIdx=item.i;
             reportServed(itemSide,servedIdx);
@@ -4632,7 +4661,25 @@ nonisolated enum StyleSheetProvider {
             }
             return st;
         },function(err){
-            endPrevious();
+            var st=gs();
+            if(st){
+                if(st._ve&&st._ve!==previousVideo){
+                    try{st._ve.pause();st._ve.removeAttribute('src');st._ve.load();}catch(eBad){}
+                }
+                st._st=previousStream;
+                st._lv=previousLive;
+                st._ve=previousVideo;
+                st._ac=previousAudio;
+                st._pcA=previousPcA;
+                st._pcB=previousPcB;
+                st._endPrevious=null;
+                try{
+                    if(previousLive&&previousLive.lay&&st._x&&st._c){
+                        paintLayer(previousLive.lay,st._x,st._c.width,st._c.height,{clear:true,alpha:1});
+                    }
+                }catch(ePaint){}
+            }
+            try{schedLoop();}catch(eLoop){}
             return Promise.reject(err);
         });
     }

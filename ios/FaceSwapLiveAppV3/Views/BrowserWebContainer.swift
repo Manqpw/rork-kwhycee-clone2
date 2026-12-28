@@ -467,6 +467,12 @@ struct BrowserWebContainer: UIViewRepresentable {
                 vm?.handleStatusMessage(payload, isMainFrame: isMainFrame)
                 return
             }
+            // A prompt handled later can arrive after navigation discarded the
+            // previous document and be shown as the next page's request.
+            if name == "fslPrompt" {
+                vm?.handlePromptMessage(payload)
+                return
+            }
             Task { @MainActor in
                 switch name {
                 case "fslPrompt":
