@@ -93,8 +93,9 @@ extension BrowserViewModel {
                 guard let self else { return }
                 switch (result as? String) ?? "idle" {
                 case "live":
-                    // The page keeps its own queue pointer, so read the frame
-                    // back in case the rebuild changed what is being drawn into.
+                    // `live` means the rebuild started. The new layer lands
+                    // later, and the living-still bridge must attach after that.
+                    await self.waitForLiveLayerMatch()
                     self.mediaGeneration += 1
                     self.markReinjected("Feed re-sent")
                 case "cleared":
@@ -206,30 +207,41 @@ extension BrowserViewModel {
             .mediaSwapped,
             "\(facing == .back ? "Back" : "Front") · slots swapped"
         )
-        syncMediaToPage()
-        if isLiveStreamActive {
-            // `forceReinject` returns before the new layer exists. Bump the
-            // generation only after that layer is on screen, so the living-still
-            // bridge attaches to the new picture rather than the old one.
-            forceReinject()
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                for _ in 0..<20 {
-                    try? await Task.sleep(for: .milliseconds(50))
-                    guard let webView = self.webView else { return }
-                    let evaluated = await SafeScriptBridge.evaluateJSON(
-                        webView,
-                        script: StyleSheetProvider.liveLayerMatchesQueueScript
-                    )
-                    if case .success(let text) = evaluated, text == "1" || text == "true" {
-                        self.mediaGeneration += 1
-                        return
-                    }
-                }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.syncMediaToPageAndWait()
+            if self.isLiveStreamActive {
+                self.forceReinject()
+            } else {
                 self.mediaGeneration += 1
             }
-        } else {
-            mediaGeneration += 1
         }
+    }
+
+    /// Waits until the live layer is showing the current queue item, or gives up
+    /// after about a second so a stuck load cannot pin the bridge forever.
+    func waitForLiveLayerMatch() async {
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let webView else { return }
+            let evaluated = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.liveLayerMatchesQueueScript
+            )
+            if case .success(let text) = evaluated, text == "1" || text == "true" {
+                return
+            }
+        }
+    }
+
+    func syncMediaToPageAndWait() async {
+        guard let webView else { return }
+        let js: String
+        if !isMediaActive || !hasSource {
+            js = "(function(){var s=\(StyleSheetProvider.fslStateAccessorJS);if(s){s.a=false;}})()"
+        } else {
+            js = buildStateJS()
+        }
+        _ = await SafeScriptBridge.evaluateJSON(webView, script: js)
     }
 }

@@ -22,9 +22,14 @@ extension BrowserViewModel {
                 // document owns the camera token.
                 if isMainFrame, !doc.isEmpty {
                     nativeDocumentToken = doc
-                    nativeFrameTokens.removeAll()
-                } else if !doc.isEmpty, nativeDocumentToken != nil {
-                    nativeFrameTokens.insert(doc)
+                    nativeFrameTokens = pendingNativeFrameTokens
+                    pendingNativeFrameTokens.removeAll()
+                } else if !doc.isEmpty {
+                    if nativeDocumentToken != nil {
+                        nativeFrameTokens.insert(doc)
+                    } else {
+                        pendingNativeFrameTokens.insert(doc)
+                    }
                 }
                 HostTelemetryHub.shared.record(
                     .native,

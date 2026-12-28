@@ -20,6 +20,8 @@ final class BrowserViewModel {
     /// Iframe document tokens that said hello while the current main document
     /// was current. Cleared on navigation commit.
     var nativeFrameTokens: Set<String> = []
+    /// Iframe hellos that arrived before the main document token was set.
+    var pendingNativeFrameTokens: Set<String> = []
 
     var bookmarks: [Bookmark] = []
     var showBookmarks: Bool = false
@@ -664,7 +666,7 @@ final class BrowserViewModel {
         }
     }
 
-    private func buildStateJS() -> String {
+    func buildStateJS() -> String {
         let replaceAll = mediaMode == .replaceAll
         let defFacing = defaultFacingWhenUnspecified == .back ? "environment" : "user"
         let adv = advanceMode.jsValue

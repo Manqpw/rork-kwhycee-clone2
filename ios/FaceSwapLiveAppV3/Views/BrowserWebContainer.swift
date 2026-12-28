@@ -336,6 +336,7 @@ struct BrowserWebContainer: UIViewRepresentable {
             CameraArbiter.shared.releaseWebPage()
             viewModel?.nativeDocumentToken = nil
             viewModel?.nativeFrameTokens.removeAll()
+            viewModel?.pendingNativeFrameTokens.removeAll()
             HostTelemetryHub.shared.record(
                 .web,
                 code: "nav_commit",
