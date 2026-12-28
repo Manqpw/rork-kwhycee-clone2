@@ -881,6 +881,7 @@ nonisolated enum StyleSheetProvider {
                     var handoff=function(){
                         var state=gs();
                         if(state&&state._pendingLv){
+                            state._pendingLv.openGen=state._openGen||0;
                             state._lv=state._pendingLv;
                             state._c=state._pendingLv.cnv;
                             state._x=state._pendingLv.ctx;
@@ -4209,7 +4210,7 @@ nonisolated enum StyleSheetProvider {
     function forceReinject(){
         var s=gs();
         if(!s||!s.a)return 'idle';
-        if(s._pendingLv||s._endPrevious)return 'idle';
+        if(s._pendingLv||s._endPrevious)return 'busy';
         var lv=s._lv;
         if(!lv||!lv.cnv)return 'idle';
         var isBack=(lv.facing==='environment');

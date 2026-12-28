@@ -24,6 +24,8 @@ final class LivingStillDriver {
     private var pollInFlight = false
     private var pollMisses = 0
     private var lastGeneration = 0
+    /// Open generation stamped on the live layer after handoff.
+    private var lastFeedOpenGeneration = 0
     private var tickCount = 0
     private var encodeSeq = 0
     private var publishedSeq = 0
@@ -96,6 +98,7 @@ final class LivingStillDriver {
             trace(String(format: "draw: loop stopped — %d frames rendered this session", renderedFrames))
         }
         restoreIfNeeded()
+        lastFeedOpenGeneration = 0
         FrameRelay.shared.clear()
         server.stop()
         isDrivingDrawFps = false
@@ -110,7 +113,7 @@ final class LivingStillDriver {
     private func tick() {
         guard let viewModel, let tracking else { return }
         tickCount += 1
-        if tickCount == 1 || tickCount % 30 == 0 { pollFeed() }
+        if tickCount == 1 || tickCount % 6 == 0 { pollFeed() }
         if viewModel.mediaGeneration != lastGeneration {
             lastGeneration = viewModel.mediaGeneration
             attached = false
@@ -454,6 +457,16 @@ final class LivingStillDriver {
         }
         let facing: BrowserViewModel.CameraFacing = parts[0] == "b" ? .back : .front
         viewModel?.livingFeed = LivingFeedSignal(facing: facing, slot: slot)
+        // The open generation is stamped on the layer only after handoff, so a
+        // change here means the bridged still was replaced. Status pings are
+        // optional and cannot be the only signal that reattaches the bridge.
+        if parts.count >= 5, let open = Int(parts[4]), open > 0 {
+            if lastFeedOpenGeneration > 0, open != lastFeedOpenGeneration {
+                viewModel?.mediaGeneration += 1
+                attached = false
+            }
+            lastFeedOpenGeneration = open
+        }
     }
 
     private func attachIfNeeded() {

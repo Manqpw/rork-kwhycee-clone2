@@ -119,7 +119,7 @@ nonisolated enum StillDelivery {
         var facing=s._lv.facing==='environment'?'b':'f';
         var owned=0;
         try{owned=(s._route&&s._route.owned)||0;}catch(e){}
-        return facing+':'+(lay.slot||0)+':'+(lay.live?1:0)+':'+owned;
+        return facing+':'+(lay.slot||0)+':'+(lay.live?1:0)+':'+owned+':'+(s._lv.openGen||0);
         }catch(e){return 'idle';}
         })();
         """

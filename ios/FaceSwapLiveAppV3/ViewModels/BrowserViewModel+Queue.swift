@@ -80,7 +80,7 @@ extension BrowserViewModel {
     ///
     /// Live feed only — files, the photo chooser and the native camera are never
     /// touched, and the site's own stream is never renegotiated.
-    func forceReinject() {
+    func forceReinject(retriesLeft: Int = 12) {
         guard hasSource else {
             markReinjected("Nothing loaded to send")
             return
@@ -102,6 +102,12 @@ extension BrowserViewModel {
             Task { @MainActor in
                 guard let self else { return }
                 switch (result as? String) ?? "idle" {
+                case "busy":
+                    // The camera open is still handing the new layer over.
+                    // Retry so a slot swap is not dropped as an idle page.
+                    guard retriesLeft > 0 else { return }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    self.forceReinject(retriesLeft: retriesLeft - 1)
                 case "live":
                     // `live` means the rebuild started. The new layer lands
                     // later, and the living-still bridge must attach after that.
