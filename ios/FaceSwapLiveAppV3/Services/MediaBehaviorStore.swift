@@ -80,7 +80,9 @@ final class MediaBehaviorStore {
         let defaults = UserDefaults.standard
         if let data = defaults.data(forKey: settingsKey),
            let decoded = try? JSONDecoder().decode(MediaBehaviorSettings.self, from: data) {
-            settings = decoded
+            var migrated = decoded
+            migrated.normalizeSitePipelineDebug()
+            settings = migrated
         } else {
             settings = .default
         }

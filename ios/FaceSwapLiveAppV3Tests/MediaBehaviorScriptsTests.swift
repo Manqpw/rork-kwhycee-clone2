@@ -122,12 +122,20 @@ struct MediaBehaviorScriptsTests {
         #expect(script.contains("pinGid:'4F2100B205264E2D0132C41216A7FA82C4DA9A8B'"))
     }
 
-    @Test func constraintLoggingScriptInstallsWhenConstraintHistoryIsEnabled() {
+    @Test func constraintLoggingScriptInstallsWhenSitePipelineDebugIsOn() {
         let vm = BrowserViewModel()
         vm.behavior.settings.diagnosticsRecording = true
-        vm.behavior.settings.pipelineErrorLog = false
-        vm.behavior.settings.constraintHistoryLog = true
         let sources = vm.currentScriptSources()
         #expect(sources.contains { $0.contains("s._constraintLog=[]") })
+        #expect(vm.behavior.settings.isErrorLogActive)
+        #expect(vm.behavior.settings.isDeepTraceActive)
+        #expect(vm.behavior.settings.isConstraintHistoryActive)
+    }
+
+    @Test func legacyLoggingTogglesMigrateToSitePipelineDebug() {
+        var settings = MediaBehaviorSettings()
+        settings.pipelineErrorLog = true
+        settings.normalizeSitePipelineDebug()
+        #expect(settings.diagnosticsRecording)
     }
 }

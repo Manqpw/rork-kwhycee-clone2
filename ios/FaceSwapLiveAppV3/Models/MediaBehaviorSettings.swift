@@ -113,23 +113,17 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
     /// App-side only: the page cannot observe it.
     var watchdogAutoRepair: Bool = true
 
-    /// Reports swallowed pipeline failures over the private channel into
-    /// Diagnostics. Off means the page never posts a failure.
+    /// Legacy persisted fields — superseded by `diagnosticsRecording` (site
+    /// pipeline debug). Still decoded so older settings blobs migrate cleanly.
     var pipelineErrorLog: Bool = false
-
-    /// Overkill-level app-side trace of the injection pipeline: document-start
-    /// script rebuilds, heartbeat answers, Metal kernel passes, frame-budget
-    /// guards and frame-server hand-offs. App-only — the page never sees any
-    /// of it, and the lines live in memory and the debug bundle only.
     var pipelineDeepTrace: Bool = false
-
-    /// Master switch for every log, trace and history the app keeps. Off by
-    /// default: with it off nothing is recorded anywhere, whatever the
-    /// individual switches say.
-    var diagnosticsRecording: Bool = false
-
-    /// Constraint log and per-site history. Only while recording is on.
     var constraintHistoryLog: Bool = true
+
+    /// One switch for debugging injection issues on a live site. When on, the
+    /// app records constraint asks with route and timing, swallowed pipeline
+    /// errors, deep native trace, live feed status pings, frame-timing drift,
+    /// and the site-observed HUD. All app-only — the page never sees any of it.
+    var diagnosticsRecording: Bool = false
 
     /// Experimental: Linux host harness — CDP inspection, unified-log codes,
     /// JSONL ring buffer, and loopback HTTP reached through USB forwarding.
@@ -147,9 +141,20 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
     /// on demand.
     var hideFloatingControls: Bool = false
 
-    var isErrorLogActive: Bool { diagnosticsRecording && pipelineErrorLog }
-    var isDeepTraceActive: Bool { diagnosticsRecording && pipelineDeepTrace }
-    var isConstraintHistoryActive: Bool { diagnosticsRecording && constraintHistoryLog }
+    /// Same as `diagnosticsRecording` — the user-facing “site pipeline debug” bundle.
+    var isSitePipelineDebugActive: Bool { diagnosticsRecording }
+
+    var isErrorLogActive: Bool { diagnosticsRecording }
+    var isDeepTraceActive: Bool { diagnosticsRecording }
+    var isConstraintHistoryActive: Bool { diagnosticsRecording }
+
+    /// Upgrades older settings that used separate logging toggles.
+    mutating func normalizeSitePipelineDebug() {
+        if diagnosticsRecording { return }
+        if pipelineErrorLog || pipelineDeepTrace || constraintHistoryLog {
+            diagnosticsRecording = true
+        }
+    }
 
     static let `default` = MediaBehaviorSettings()
 
@@ -205,8 +210,6 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
             && !faceTrackingHaptics
             && !showLivePeek
             && !watchdogAutoRepair
-            && !pipelineErrorLog
-            && !pipelineDeepTrace
             && !diagnosticsRecording
             && !hideFloatingControls
             && !guidedFaceMapping

@@ -31,7 +31,7 @@ struct DiagnosticsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            if !viewModel.behavior.settings.diagnosticsRecording {
+            if !viewModel.behavior.settings.isSitePipelineDebugActive {
                 recordingOffNote
             }
             group("Live pipeline") {
@@ -66,9 +66,9 @@ struct DiagnosticsView: View {
                 .font(.title3)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Recording is off")
+                Text("Site pipeline debug is off")
                     .font(.subheadline.weight(.semibold))
-                Text("No logs, traces or history are being kept.")
+                Text("Turn it on to capture constraint asks, pipeline errors, and deep trace for the page you are on.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -128,24 +128,13 @@ struct DiagnosticsView: View {
                     injectionTimelineSection
                     Divider()
                     fpsReadoutRow
-                    Divider()
-                    Toggle(isOn: Binding(
-                        get: { viewModel.behavior.settings.pipelineDeepTrace },
-                        set: { on in
-                            viewModel.behavior.settings.pipelineDeepTrace = on
-                            viewModel.pipelineLog.deepTraceEnabled = viewModel.behavior.settings.isDeepTraceActive
-                        }
-                    )) {
-                        Text("Overkill deep trace")
-                            .font(.caption)
-                            .foregroundStyle(.primary)
+                    if viewModel.behavior.settings.isSitePipelineDebugActive {
+                        Text("Deep trace is included while site pipeline debug is on (Settings → Pipeline).")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Divider()
                     }
-                    .tint(.mint)
-                    .frame(maxWidth: .infinity)
-                    Text("Stage-by-stage: script rebuilds, heartbeat answers, Metal kernel passes, frame budgets, frame-server hand-offs. App-only — the page never sees any of it.")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                    Divider()
                     if viewModel.pipelineLog.events.isEmpty && viewModel.pipelineLog.traces.isEmpty {
                         Text("No pipeline events yet. Failures the injected pipeline swallows land here, newest first.")
                             .font(.caption)
@@ -817,8 +806,8 @@ struct DiagnosticsView: View {
                     diagRow("Total Frames", "\(report.totalFrames)")
                     diagRow("Min Delta", String(format: "%.4f s", report.minDelta))
                     diagRow("Max Delta", String(format: "%.4f s", report.maxDelta))
-                } else if !viewModel.behavior.settings.diagnosticsRecording {
-                    Text("Turn on Diagnostics recording, run a live feed, then analyze.")
+                } else if !viewModel.behavior.settings.isSitePipelineDebugActive {
+                    Text("Turn on Site pipeline debug, run a live feed on the site, then analyze.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

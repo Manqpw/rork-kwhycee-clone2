@@ -415,7 +415,8 @@ struct BrowserContentView: View {
     }
 
     private var shouldShowHUD: Bool {
-        viewModel.behavior.settings.showObservedHUD
+        (viewModel.behavior.settings.showObservedHUD
+            || viewModel.behavior.settings.isSitePipelineDebugActive)
             && viewModel.isMediaActive
             && viewModel.currentURL != nil
             && viewModel.pendingPrompt == nil

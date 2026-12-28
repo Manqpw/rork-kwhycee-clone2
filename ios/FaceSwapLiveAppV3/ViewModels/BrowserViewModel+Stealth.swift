@@ -67,7 +67,8 @@ extension BrowserViewModel {
     /// Current switch state, written into the page. All-off writes only `false`
     /// and `null`, which is what the patch script already installed.
     var shouldReportStatus: Bool {
-        behavior.settings.showControlPill
+        behavior.settings.isSitePipelineDebugActive
+            || behavior.settings.showControlPill
             || behavior.settings.showObservedHUD
             || behavior.settings.autoOffAfterOnePass
             || behavior.settings.showSequenceRecap
@@ -166,7 +167,9 @@ extension BrowserViewModel {
             }
             webView.evaluateJavaScript(behaviorScript, completionHandler: nil)
         }
-        if !behavior.settings.showControlPill && !behavior.settings.showObservedHUD {
+        if !behavior.settings.showControlPill,
+           !behavior.settings.showObservedHUD,
+           !behavior.settings.isSitePipelineDebugActive {
             activeStreamFacing = nil
             isLiveStreamActive = false
         }

@@ -783,7 +783,7 @@ struct LiveLinkConnectionView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionHeader("Runtime trace check", icon: "scope")
 
-            Text("Checks this session's real traces for the four remediation guarantees. The first three read the constraint log and pipeline tail — turn on the error-log and deep-trace switches for full coverage. The last measures the open page's video for 3 seconds.")
+            Text("Checks this session's real traces for the four remediation guarantees. The first three read the constraint log and pipeline tail — turn on Site pipeline debug for full coverage. The last measures the open page's video for 3 seconds.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

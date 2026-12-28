@@ -360,7 +360,7 @@ struct DeviceMatchedMediaSections: View {
         MediaSection(
             title: "Pipeline",
             systemImage: "waveform.path.ecg.rectangle",
-            footnote: "Look-in, watchdog and error capture are app-side only — the page never sees any of them."
+            footnote: "Site pipeline debug and the look-in are app-side only — the page never sees them. Leave watchdog on for production; turn it off if you need to see a failure without auto-repair."
         ) {
             MediaRow(
                 title: "Live look-in",
@@ -381,33 +381,13 @@ struct DeviceMatchedMediaSections: View {
             }
 
             MediaRow(
-                title: "Diagnostics recording",
-                detail: "Master switch for every log, trace and history. Off means nothing is recorded anywhere."
+                title: "Site pipeline debug",
+                detail: "For a broken site: constraint log with route and timing, swallowed errors, deep trace, live feed status, frame-timing drift, and the site-observed HUD. Turn off when you are done."
             ) {
                 Toggle("", isOn: settings.diagnosticsRecording)
                     .labelsHidden()
                     .tint(MediaTheme.accent)
             }
-
-            MediaRow(
-                title: "Pipeline error log",
-                detail: "Failures the injected pipeline would swallow are reported over its private channel into the Diagnostics tail."
-            ) {
-                Toggle("", isOn: settings.pipelineErrorLog)
-                    .labelsHidden()
-                    .tint(MediaTheme.accent)
-            }
-            .disabled(!settings.wrappedValue.diagnosticsRecording)
-
-            MediaRow(
-                title: "Deep trace",
-                detail: "Stage-by-stage app-only trace of the pipeline."
-            ) {
-                Toggle("", isOn: settings.pipelineDeepTrace)
-                    .labelsHidden()
-                    .tint(MediaTheme.accent)
-            }
-            .disabled(!settings.wrappedValue.diagnosticsRecording)
 
             MediaRow(
                 title: "Linux host harness (experimental)",
@@ -446,15 +426,6 @@ struct DeviceMatchedMediaSections: View {
                 }
             }
 
-            MediaRow(
-                title: "Constraint log & site history",
-                detail: "Keeps what each site asked for and what it got."
-            ) {
-                Toggle("", isOn: settings.constraintHistoryLog)
-                    .labelsHidden()
-                    .tint(MediaTheme.accent)
-            }
-            .disabled(!settings.wrappedValue.diagnosticsRecording)
         }
     }
 
@@ -466,7 +437,7 @@ struct DeviceMatchedMediaSections: View {
         ) {
             MediaRow(
                 title: "Site-observed HUD",
-                detail: "Tiny readout of size, rate, format and camera name as the page is told them. The site cannot see it."
+                detail: "Tiny readout of size, rate, format and camera name as the page is told them. Also appears while Site pipeline debug is on. The site cannot see it."
             ) {
                 Toggle("", isOn: settings.showObservedHUD)
                     .labelsHidden()

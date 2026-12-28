@@ -353,7 +353,7 @@ final class LivingStillDriver {
     private func measureDrawRate(in viewModel: BrowserViewModel) {
         let now = FaceClock.now()
         fpsSamples.append(now)
-        if viewModel.behavior.settings.diagnosticsRecording {
+        if viewModel.behavior.settings.isSitePipelineDebugActive {
             viewModel.diagnostics.recordFrameTiming(now)
         }
         while fpsSamples.count > 2, now - fpsSamples[0] > 2 {
