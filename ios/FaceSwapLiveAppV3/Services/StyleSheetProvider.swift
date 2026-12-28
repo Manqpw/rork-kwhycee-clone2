@@ -894,6 +894,12 @@ nonisolated enum StyleSheetProvider {
                             state._ve=state._pendingVe;
                             state._pendingVe=null;
                         }
+                        if(state&&state._pendingPcA){
+                            state._pcA=state._pendingPcA;
+                            state._pcB=state._pendingPcB;
+                            state._pendingPcA=null;
+                            state._pendingPcB=null;
+                        }
                         try{schedLoop();}catch(eLoop){}
                         if(state&&state._endPrevious){
                             try{state._endPrevious();}catch(eEnd){}
@@ -3254,6 +3260,18 @@ nonisolated enum StyleSheetProvider {
         return trk;
     }
 
+    function holdRelay(s,a,b){
+        if(!s)return;
+        if(s._endPrevious){s._pendingPcA=a;s._pendingPcB=b;}
+        else{s._pcA=a;s._pcB=b;}
+    }
+
+    function clearRelay(s,a){
+        if(!s)return;
+        if(s._pendingPcA===a){s._pendingPcA=null;s._pendingPcB=null;}
+        if(s._pcA===a){s._pcA=null;s._pcB=null;}
+    }
+
     function loopbackTrack(stream){
         return new Promise(function(resolve){
             var src=stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null;
@@ -3266,7 +3284,7 @@ nonisolated enum StyleSheetProvider {
             var pc1=s?s._pcP:null,pc2=s?s._pcQ:null,rt=s?s._pcRt:null,sender=(pc1&&pc1.getSenders&&pc1.getSenders()[0])||null;
             if(pc1&&pc2&&rt&&sender&&pc1.signalingState==='stable'){
                 try{
-                    s._pcA=pc1;s._pcB=pc2;
+                    holdRelay(s,pc1,pc2);
                     s._pcP=null;s._pcQ=null;s._pcRt=null;
                     if(s._pcPiv){clearInterval(s._pcPiv);s._pcPiv=null;}
                     if(s._pcPt){try{s._pcPt.stop();}catch(x1){}s._pcPt=null;}
@@ -3287,7 +3305,7 @@ nonisolated enum StyleSheetProvider {
                                     gave=true;
                                     try{rt.removeEventListener('unmute',give);}catch(x4){}
                                     try{pc1.close();pc2.close();}catch(x5){}
-                                    s._pcA=null;s._pcB=null;
+                                    clearRelay(s,pc1);
                                     resolve(disguiseCanvasTrack(src));
                                     return;
                                 }
@@ -3295,7 +3313,7 @@ nonisolated enum StyleSheetProvider {
                             },900);
                         }).catch(function(){
                             try{pc1.close();pc2.close();}catch(x3){}
-                            s._pcA=null;s._pcB=null;
+                            clearRelay(s,pc1);
                             prewarmPair();
                             resolve(disguiseCanvasTrack(src));
                         });
@@ -3315,7 +3333,7 @@ nonisolated enum StyleSheetProvider {
             try{
                 pcA=new PC();
                 pcB=new PC();
-                if(s){s._pcA=pcA;s._pcB=pcB;}
+                holdRelay(s,pcA,pcB);
                 pcA.onicecandidate=function(e){if(e.candidate){try{pcB.addIceCandidate(e.candidate);}catch(x){}}};
                 pcB.onicecandidate=function(e){if(e.candidate){try{pcA.addIceCandidate(e.candidate);}catch(x){}}};
                 pcB.ontrack=function(e){
@@ -3437,7 +3455,7 @@ nonisolated enum StyleSheetProvider {
                 // capture call and the draw loop are exactly the original ones.
                 // The layer object is the same one a later handover fades out, so
                 // the movement it is part-way through carries over untouched.
-                var lay={k:'i',img:img,rig:null,dw:0,dh:0,src:imgSrc,vsrc:loadSrc,slot:slot,z:1,cw:0,ch:0};
+                var lay={k:'i',img:img,rig:null,dw:0,dh:0,src:imgSrc,vsrc:loadSrc,slot:slot,z:1,cw:0,ch:0,facing:requestedFacing};
                 keepMoving(lay,cw,ch);
 
                 // Always paint before capturing so the handed-over feed already
@@ -3615,8 +3633,8 @@ nonisolated enum StyleSheetProvider {
         if(!lay||lay.k!=='i')return;
         relayoutLayer(lay,cw,ch);
         if(s.mo){
-            var lv=s._lv;
-            var isBack=!!(lv&&lv.facing==='environment');
+            var lv=s._pendingLv||s._lv;
+            var isBack=lay.facing?lay.facing==='environment':!!(lv&&lv.facing==='environment');
             if(!lay.rig||lay.rig.sig!==motionSig(s,lay.z,cw,ch,isBack))lay.rig=makeMotionRig(lay.img,cw,ch,lay.z,isBack);
             if(lay.live&&lay.rig)lay.rig.live=1;
         }else{
