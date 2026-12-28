@@ -25,8 +25,12 @@ means: the file’s contract matches the baseline, a unit test locks that
 contract, and the device proof for its tickets is written in this file.
 No file is 99 today.
 
-Verified against the tree on `cursor/linux-host-harness-0ee7` at `4ad415e`
-and against `baselines/baseline-ios27.3-iphone17.json`.
+Verified against the tree on `cursor/safari-baseline-bugbot-0ee7` at `ea9653b`
+and against `baselines/baseline-ios27.3-iphone17.json`. The grades below were
+written against `4ad415e` and are stale where the ledger at the end of this
+file says the code has moved. The ledger is the list of every pre-existing
+issue found in the reviews from 2026-12-14 through 2026-12-28, and the fix
+for each one that is still open.
 
 ---
 
@@ -382,6 +386,81 @@ A file moves from 90 to 99 only when its row below is recorded on the capture iP
 | Every other V3 file | Device UI pass recorded. No open stub. |
 
 ---
+
+## Issue ledger — every review finding from the last two weeks
+
+Sources: the Kyc conversation, Bugbot passes, the K-00 mismatch review, the
+stub scan, the UI reviews, and `docs/EPIC-PLAN.md` as it stood at `4ad415e`.
+Checked against `ea9653b`. **Fixed** means the code no longer matches the
+finding. **Open** means the fix below is still required. Device proof stays
+open for every fixed camera item until the iPhone 17 run is recorded.
+
+### Still open — fix these
+
+| ID | Issue | Fix |
+|----|-------|-----|
+| P-01 | `resizeLive` calls `reportStatus` with the new `_openGen` while a reopen is still pending (`StyleSheetProvider.swift` ~4614). Native can record the open before handoff. | Do not report the new open generation until handoff has installed `_pendingLv`. |
+| P-02 | `reportServed` runs when the pending feed is built, while `_lv` is still the outgoing layer (~4720). The living-still driver can switch slot before the new picture is on screen. | Move `reportServed` into the handoff, after `_lv` is the pending layer. |
+| P-03 | `StillDelivery.attachScript` returns `live` when `lay.bridge===1` without checking that this layer is the one the pull loop serves. | Return `live` only when the bridged layer is `s._lv.lay` and its pull loop is still running. Otherwise clear the flag and attach again. |
+| P-04 | `handlePromptMessage` accepts a prompt with no document token. A late prompt can be applied to the next document, whose ids start again at 1. | Stamp each prompt with the document token. Drop a prompt whose token is not the committed document. |
+| P-05 | `LivingStillDriver.stop` clears `FrameRelay`, then a detached JPEG task can publish again. | Ignore publish after stop. Bump a stop generation and drop any encode whose ticket belongs to the stopped run. |
+| P-06 | `FrameRelay.reply` ignores the page `gen` argument. A pull from an older open can still receive the current JPEG. | Drop a reply when `gen` is set and does not match the open generation stamped on the live layer. |
+| P-07 | `watchTrackEnd` stamps a cloned track with the current `_streamGen`. During reopen, `cleanup` has already advanced that generation, so the clone is watched as the new feed. | Stamp the clone with the generation of the stream it was cloned from. |
+| P-08 | `forceReinject` can call `resizeLive` from `s._req` after `serve` updated the request and before handoff (~4262). The still-visible canvas can change size early. | Skip reinject resize while `_pendingLv` or `_endPrevious` is set. The busy retry already waits for handoff. |
+| P-09 | `BrowserViewModel.resizeForWeb` still caps the data-URL fallback at 1280. Document mode needs a long side of at least 1600. | Raise that fallback to `StillRetarget.documentLongSide`. |
+| P-10 | Stored audit UA inputs are still Safari 26.5 / iOS 26.5.2. Runtime reconciliation uses the engine, but the sheet itself does not match the baseline `Version/27.3` and `OS 18_7`. | Store the baseline pair. Do not rewrite the UA to `OS 27_3`. |
+| P-11 | `capturedFrontDeviceId` is `8FB931B6…`. The K-00 capture for Front Ultra Wide is `983A3DF5…`. Per-origin salt is correct; the pinned front id is from a different recording. | Pin the K-00 id only for the baseline origin. Keep per-origin salt everywhere else. Do not publish one origin's id on every site. |
+| P-12 | Legacy `s.fp` / `s.bp` still bind the plain Front Camera and Back Camera entries. Unpinned `getUserMedia` uses `auditCamFor`, so the open path is usually right, but any reader of `s.fp` still sees the plain camera. | Point the legacy slots at Front Ultra Wide and Back Dual Wide, matching the unpinned defaults. |
+| P-13 | K-33: `mediaSwapped` is recorded from `fi`/`bi` before `cameraSelected` in the same status handler. | Record camera selection first, then the queue move. |
+| P-14 | `fetchConstraintLogs` has no `pipelineDocumentGeneration` guard, so a drain can land on the next document. | Capture the generation before the peek and drop the result if the document changed. |
+| P-15 | Picture-guard acks are not tied to the current document. | Ignore an ack whose document generation is stale. |
+| P-16 | `clearSlot` does not invalidate `CaptureBank`, so a cleared slot can still show the removed still. | Call `CaptureBank.invalidate` from `clearSlot`. |
+| P-17 | A review found slot thumbnails being scaled to the negotiated size and then scaled again. `previewImage` now returns the stored still. | Confirm no thumbnail caller uses `CaptureBank.prepared`. Keep `prepared` on the live frame path only. |
+| P-18 | Constraint-log dedup can hide a real retry that repeats the same timestamp, site, and result. | Dedup only an identical in-flight row, not a later retry. |
+| P-19 | The harness port field can commit a shorter valid prefix while the user is still typing. | Commit the port on submit or focus loss, not on every prefix. |
+| P-20 | `guidedFaceMapping` is stored and never read. | Delete the flag, or wire it to the mapping path and add a test. |
+| P-21 | `TranscodeProgress` is declared and never shown. | Delete the stub, or show it from the converter. |
+| P-22 | `isPreUpgradeBehavior` does not account for every newer flag. | Include the missing flags, and lock the list in a test. |
+| P-23 | Preview capture is a separate path from browser injection. | Label it as the capture lab, or feed the chosen still into the matching slot. |
+| P-24 | V3 has no Frame Check equivalent, and V1 Expand with AI still fails on empty keys. | Add the V3 framing check, and hide Expand when the keys are empty. |
+| P-25 | Settings can construct a second `FingerprintService` for the full-screen card. | Use the one shared service. |
+| P-26 | Import failures in `VideoLibraryService` can return nil without `lastImportError`. | Set `lastImportError` for HEVC, cloud, and storage failures. |
+| P-27 | UI rows still open: Live Link density, My Media empty copy, cramped deck actions, sub-44 pt targets, permission copy, pill overflow on a narrow phone, face-handle drag dismissing the editor, Live Link bottom inset. | Fix each control on the phone and record the screen. |
+| P-28 | K-35 navigation `-999`, K-40 owned `<video>` / `ownedBoxes`, K-41 iframe and shadow realms, K-42 canvas hooks, K-43 honest routes, K-60 self-test, K-61 fingerprint results, K-62 bundle schema, K-63 canary, DEF-1 verdict. | Implement the Step 8 verdict path. `ownedBoxes` is still absent from app code. |
+| P-29 | K-21 open-duration spread, K-30 50-cycle arbiter soak, K-31 vendor permission proof, K-34 30-minute soak, K-36 WKWebView audit, K-53 second-origin capture, K-54 30 fps clips, K-57 audio RMS, K-80 golden sites, K-90–K-98 harden, K-70–K-74 liveness. | Run the device proofs. Do not mark these fixed from Linux. |
+| P-30 | Step 1 golden patch hashes do not exist. `StyleSheetProvider.swift` is still one script body. | Add the golden hash first, then split the file only while the hash stays identical. |
+| P-31 | Injection negotiation tests do not load `baselines/baseline-ios27.3-iphone17.json`. | Assert label, size, settings keys, and capability values from that file. |
+| P-32 | Linux harness device checklist is still unproven: syslog, CDP, USB `curl`, and `window.__kestrelHostProbe === undefined`. | Run `docs/LINUX-HARNESS.md` on the phone. |
+| P-33 | `FaceSwapLiveAppV3` can emit `Multiple commands produce Info.plist` when the synchronized folder and `INFOPLIST_FILE` both apply. | Keep a single Info.plist source in the Xcode project. |
+| P-34 | Permission deny, Settings, and retry has not been walked on the phone. | Record the Local Network and camera denial paths. |
+
+### Found in review and already fixed in this tree
+
+These stay in the ledger so a later pass does not reopen them as if they were never seen. Each still needs device proof where it touches the camera.
+
+| ID | Issue | What changed |
+|----|-------|--------------|
+| F-01 | Unpinned `{video:true}` and facing asks chose the plain cameras, and unsized asks used 480×640 for every shape. | Front Ultra Wide / Back Dual Wide, 640×480 except explicit user facing at 480×640. |
+| F-02 | Rear `getSettings` omitted `torch`. Capabilities omitted `focusDistance`, used one `powerEfficient` list, and could carry `resizeMode`. Settings used `manual` white balance. | Settings and capabilities now follow the K-00 objects. |
+| F-03 | `enumerateDevices` listed video before audio, and a video-only grant exposed labeled microphones. | Audio placeholder first. Labeled mics only after an audio grant. |
+| F-04 | Audit sheet used screen 402×874 and language `en-AU`. White-balance cross-check expected three cameras. Setup could overwrite Front Ultra Wide `powerEfficient` and the aspect minimum with placeholders. | Sheet follows the capture. Cross-check expects five white-balance cameras. Reconciliation keeps the captured arrays. |
+| F-05 | `FrameRelay` replied with raw `Data`, which WebKit cannot serialize. | Reply is base64. The page rebuilds a JPEG blob. |
+| F-06 | A reopen stopped the previous stream, relay, audio, and draw loop before the new stream was returned, or repainted the canvas the old stream was still capturing. | The next feed paints on its own canvas and relay pair. Handoff installs it, then releases the previous feed. A failed reopen restores the previous feed and releases the unused capture. |
+| F-07 | Next, slot swap, and the still bridge could run against the outgoing layer, including when status pings were off. | Next and reinject retry while handoff is busy. The live layer is stamped with the open generation, and the still driver reattaches from that stamp. |
+| F-08 | Camera startup held a lock across `startRunning`, and a stopped setup or motion recorder could start again after preemption. | Start and stop share a serial queue, and the claim is rechecked on that queue. |
+| F-09 | Provisional navigation cleared the live feed, and a deferred prompt discard could approve the next document. | Live state clears at commit. The old prompt is dropped without resolving an id in the new document. Prompt messages are handled on the same turn. |
+| F-10 | `_heldFrame` was stored and never painted. | `makeFeedCanvas` paints the held frame onto the incoming canvas. |
+| F-11 | Living stills were compiled out of Release. CaptureBank did not exist. Slot swap did not refresh the live layer. The still bridge could stay on a disposed layer. Disposed layers kept pulling. Blob URLs were revoked before the next frame. | Release gate is on. CaptureBank exists. Swap reinjects and waits for the live layer. Pull loops stop on dispose. The previous blob URL is revoked after the new frame is assigned. |
+| F-12 | Approved camera opens could be aborted by a newer request. Native track wrappers were installed late. Frame `seq` was read with `as? Int`. | Opens are chained. Wrappers arm at install. Sequence numbers are read as `NSNumber`. |
+| F-13 | Setup scans and motion-match clips could take the camera outside the arbiter, and preview could release the claim before the session stopped. | Those paths acquire and stop through the arbiter. |
+| F-14 | Harness HTTP was reachable off loopback, the client probe could be stripped by a script rebuild, and turning the harness off could leave the probe installed. | Bind is loopback. The probe is restored after rebuild and removed when the harness is off. |
+| F-15 | `hardwareConcurrency` in the audit sheet was not 4. Document long-side floor was below the later 1600/1920 caps. Live Link empty still had no action. | Sheet concurrency is 4. Document caps were raised. The empty-still action was added. The data-URL fallback in P-09 is the remaining 1280 cap. |
+
+### Intentionally not treated as defects
+
+- Per-origin `deviceId` salt. K-00 ids belong to the capture origin only. See P-11 for the pinned front id.
+- Page-world injection is visible to a page that inspects its own APIs. The release bar is baseline parity and a working pipeline, not an invisible hook.
+- `getUserMedia` on a custom URL scheme is a WebKit limit. Probes use HTTPS.
 
 ## Release gates
 
