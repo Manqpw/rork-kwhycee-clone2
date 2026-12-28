@@ -930,8 +930,11 @@ nonisolated enum StyleSheetProvider {
             s._openTicket=(s._openTicket||0)+1;
             var ticket=s._openTicket;
             var startOpen=function(){
-                // A newer request waits its turn on the open chain. It does
-                // not cancel a request the page already made.
+                // One open runs at a time. A newer request cancels an older
+                // open that has not yet returned a stream to the page.
+                if(ticket!==gs()._openTicket){
+                    return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
+                }
                 return askNative('live',{
                     facing:openFacing,
                     facingExplicit:facingExplicit,
@@ -942,6 +945,9 @@ nonisolated enum StyleSheetProvider {
                     audio:!!constraints.audio
                 }).then(function(d){
                     if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
+                    if(ticket!==gs()._openTicket){
+                        return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
+                    }
                     var f=(d&&d.facing)?d.facing:openFacing;
                     if(d&&typeof d.slot==='number'){
                         if(f==='environment')s.bi=d.slot; else s.fi=d.slot;

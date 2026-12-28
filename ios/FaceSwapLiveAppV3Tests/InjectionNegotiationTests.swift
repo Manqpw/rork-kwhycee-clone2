@@ -57,7 +57,8 @@ struct InjectionNegotiationTests {
         relay.publish(Data([0xFF, 0xD8, 0x02]), generation: 3)
         let reply = relay.reply(after: 0, generation: 4)
         #expect(reply?["seq"] as? Int == 1)
-        #expect((relay.reply(after: 0, generation: 3)?["b64"] as? String)?.isEmpty == false)
+        #expect(relay.reply(after: 0, generation: 3) == nil)
+        #expect((relay.reply(after: 0, generation: 4)?["bytes"] as? [Int])?.isEmpty == false)
         relay.clear()
     }
 
@@ -122,5 +123,43 @@ struct InjectionNegotiationTests {
         #expect(script.contains("focusMin:0.2000"))
         #expect(script.contains("pe:[false]"))
         #expect(script.contains("pe:[false,true]"))
+    }
+
+    @Test func baselineFileLocksCameraChoiceAndSize() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("baselines/baseline-ios27.3-iphone17.json"))
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let gum = json?["gum"] as? [String: Any]
+        func track(_ key: String) -> [String: Any]? {
+            let block = gum?[key] as? [String: Any]
+            let tracks = block?["tracks"] as? [[String: Any]]
+            return tracks?.first
+        }
+        let primary = track("primary")
+        let user = track("facingUser")
+        let environment = track("facingEnvironment")
+        #expect(primary?["label"] as? String == "Front Ultra Wide Camera")
+        #expect((primary?["settings"] as? [String: Any])?["width"] as? Int == 640)
+        #expect((primary?["settings"] as? [String: Any])?["height"] as? Int == 480)
+        #expect(user?["label"] as? String == "Front Ultra Wide Camera")
+        #expect((user?["settings"] as? [String: Any])?["width"] as? Int == 480)
+        #expect((user?["settings"] as? [String: Any])?["height"] as? Int == 640)
+        #expect(environment?["label"] as? String == "Back Dual Wide Camera")
+        #expect((environment?["settings"] as? [String: Any])?["torch"] as? Bool == false)
+        let pinned = gum?["perDeviceExact"] as? [[String: Any]] ?? []
+        #expect(pinned.count == 5)
+        for device in pinned {
+            let settings = (device["tracks"] as? [[String: Any]])?.first?["settings"] as? [String: Any]
+            #expect(settings?["width"] as? Int == 640)
+            #expect(settings?["height"] as? Int == 480)
+            #expect((device["label"] as? String)?.isEmpty == false)
+        }
+        let script = StyleSheetProvider.patchScript(stealth: .default)
+        #expect(script.contains("if(devId)"))
+        #expect(script.contains("outW=480;outH=640;"))
+        #expect(script.contains("outW=640;outH=480;"))
+        #expect(script.contains("ticket!==gs()._openTicket"))
     }
 }

@@ -14,6 +14,8 @@ final class FrameRelay {
     private(set) var framesServed: Int = 0
     /// Bumped with the live media generation. A reply from an older open is dropped.
     private(set) var generation: Int = 0
+    /// Page open generation from the latest accepted pull. An older pull is dropped.
+    private(set) var pageGeneration: Int = 0
 
     func publish(_ data: Data, generation: Int = 0) {
         if generation > 0, generation < self.generation { return }
@@ -26,22 +28,22 @@ final class FrameRelay {
         jpeg = nil
         seq = 0
         framesServed = 0
+        pageGeneration = 0
     }
 
     /// Reply body for `WKScriptMessageHandlerWithReply`.
     ///
-    /// WebKit only serializes numbers, strings, dates, arrays, and dictionaries.
-    /// Raw `Data` makes the page promise reject, so the JPEG travels as base64
-    /// and the page turns it back into a blob.
+    /// WebKit serializes arrays of numbers, not raw `Data`. The JPEG travels
+    /// as those bytes. A pull from an older page open is dropped.
     func reply(after requested: Int, generation: Int = 0) -> [String: Any]? {
         guard let jpeg, seq > 0 else { return nil }
-        // Page open generation and native media generation are different
-        // clocks. Stale pulls are dropped by sequence, not by comparing them.
+        if generation > 0, pageGeneration > 0, generation < pageGeneration { return nil }
+        if generation > pageGeneration { pageGeneration = generation }
         if requested > 0, seq <= requested { return nil }
         framesServed += 1
         return [
             "seq": seq,
-            "b64": jpeg.base64EncodedString(),
+            "bytes": jpeg.map { Int($0) },
         ]
     }
 }
