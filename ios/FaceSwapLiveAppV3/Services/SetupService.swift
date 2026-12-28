@@ -731,7 +731,7 @@ final class SetupService {
                         else if(s.whiteBalanceMode)camEntry.whiteBalanceModes=[s.whiteBalanceMode];
                         if(Array.isArray(c.resizeMode)&&c.resizeMode.length)camEntry.resizeModes=c.resizeMode.slice();
                         camEntry.supportsTorch=Boolean(c.torch||(typeof s.torch==='boolean'));
-                        camEntry.supportsPowerEfficient=Boolean(c.powerEfficient||(typeof s.powerEfficient==='boolean'));
+                        camEntry.supportsPowerEfficient=Array.isArray(c.powerEfficient)&&c.powerEfficient.indexOf(true)>=0;
                         if(c.focusDistance&&typeof c.focusDistance.min==='number')camEntry.focusDistanceMin=c.focusDistance.min;
                         if(Array.isArray(c.backgroundBlur))camEntry.backgroundBlurValues=c.backgroundBlur.slice();
                         camEntry.presets.push({
@@ -990,6 +990,8 @@ nonisolated final class SetupCameraHold: @unchecked Sendable {
     static let shared = SetupCameraHold()
 
     private let lock = NSLock()
+    /// Start and stop share this queue so the two calls cannot overlap on one session.
+    private let sessionQueue = DispatchQueue(label: "fsl.setup.session")
     private var session: AVCaptureSession?
     private var movie: AVCaptureMovieFileOutput?
     /// Bumped by `stopNow` so a recording that starts after preemption can
@@ -1044,30 +1046,38 @@ nonisolated final class SetupCameraHold: @unchecked Sendable {
         if movie?.isRecording == true {
             movie?.stopRecording()
         }
-        if session?.isRunning == true {
+        // Stop even when `isRunning` is still false. A start already in flight
+        // finishes on `sessionQueue` first, and this stop then runs after it.
+        sessionQueue.sync {
             session?.stopRunning()
         }
     }
 
     /// Starts the session only while this claim is still the live one.
     ///
-    /// `startRunning()` can block, and `stopNow()` needs this same lock, so the
-    /// lock covers only the epoch check. If preemption lands while the session
-    /// is starting, the session is stopped again before this returns.
+    /// The epoch lock is not held across `startRunning()`. Start and stop are
+    /// serialized on `sessionQueue`, and a claim revoked during startup stops
+    /// the session before this returns.
     func startIfCurrent(_ claim: Int, session: AVCaptureSession) -> Bool {
         lock.lock()
         let current = epoch == claim
         lock.unlock()
         guard current else { return false }
-        session.startRunning()
+        var started = false
+        sessionQueue.sync {
+            session.startRunning()
+            started = session.isRunning
+        }
         lock.lock()
         let stillCurrent = epoch == claim
         lock.unlock()
         if !stillCurrent {
-            if session.isRunning { session.stopRunning() }
+            sessionQueue.sync {
+                if session.isRunning { session.stopRunning() }
+            }
             return false
         }
-        return session.isRunning
+        return started
     }
 }
 

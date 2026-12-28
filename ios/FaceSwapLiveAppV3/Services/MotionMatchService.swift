@@ -504,6 +504,7 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
     private let output = AVCaptureVideoDataOutput()
     private let queue = DispatchQueue(label: "fsl.motionmatch.ref")
     private let lock = NSLock()
+    private let sessionQueue = DispatchQueue(label: "fsl.motionmatch.session")
     private var samples: [MotionMatchService.ShiftSample] = []
     private var previous: [UInt8]?
     private var wallOffset: Double = 0
@@ -548,13 +549,17 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
         // `stop()` needs this lock, and `startRunning()` can block, so the
         // camera opens with the lock released. A cancel that lands during
         // startup is noticed immediately afterwards and the session is stopped.
-        session.startRunning()
+        sessionQueue.sync {
+            session.startRunning()
+        }
         lock.lock()
         let stoppedDuringStart = cancelled || !session.isRunning
         if !stoppedDuringStart { running = true }
         lock.unlock()
         if stoppedDuringStart {
-            if session.isRunning { session.stopRunning() }
+            sessionQueue.sync {
+                if session.isRunning { session.stopRunning() }
+            }
             throw NSError(domain: "fsl.motion", code: 3)
         }
     }
@@ -571,7 +576,7 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
         cancelled = true
         running = false
         lock.unlock()
-        if session.isRunning {
+        sessionQueue.sync {
             session.stopRunning()
         }
     }

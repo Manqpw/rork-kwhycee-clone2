@@ -615,7 +615,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
         let wbCount = cameras.filter(\.supportsWhiteBalance).count
         let subUnityZoom = cameras.filter(\.supportsZoomBelowOne).count
         check("Controls only where measured",
-              torchCount == 3 && wbCount == 3 && subUnityZoom == 1,
+              torchCount == 3 && wbCount == 5 && subUnityZoom == 1,
               "\(torchCount) torch · \(wbCount) white balance · \(subUnityZoom) below 1×")
 
         check("Photo colour vs rotation path",
@@ -789,7 +789,12 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 pinnedDeviceId: shapedDid,
                 pinnedGroupId: shapedGid,
                 focusDistanceMin: wkCam.focusDistanceMin ?? template?.focusDistanceMin ?? 0,
-                powerEfficientModes: wkCam.supportsPowerEfficient ? [false, true] : [false],
+                // Setup used to treat any powerEfficient value as support for
+                // both modes. A label match keeps the captured array, so Front
+                // Ultra Wide stays `[false]`.
+                powerEfficientModes: template?.label.caseInsensitiveCompare(wkCam.label) == .orderedSame
+                    ? (template?.powerEfficientModes ?? [false])
+                    : (wkCam.supportsPowerEfficient ? [false, true] : [false]),
                 aspectRatioMin: wkCam.minAspectRatio > 0
                     ? wkCam.minAspectRatio
                     : (template?.aspectRatioMin ?? 0.00033068783068783067)

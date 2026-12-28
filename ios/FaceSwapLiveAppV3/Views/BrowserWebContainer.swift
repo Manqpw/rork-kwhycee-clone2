@@ -324,18 +324,19 @@ struct BrowserWebContainer: UIViewRepresentable {
                 message: "Navigation committed",
                 fields: ["url": webView.url?.absoluteString ?? ""]
             )
+            // Run on this turn. A deferred task can land after the new document
+            // has already asked for the camera, and discarding that prompt would
+            // approve the new page by accident.
+            viewModel?.discardPendingPrompt()
+            viewModel?.discardPendingMotionPrompt()
+            viewModel?.activeStreamFacing = nil
+            viewModel?.isLiveStreamActive = false
+            viewModel?.motionEasedLevel = 0
+            viewModel?.stopMotionFeed()
+            viewModel?.resetInjectSessionForNewDocument()
+            viewModel?.notePipelinePageChange()
             let vm = viewModel
             Task { @MainActor in
-                // The previous document is gone. Drop its prompt, feed flags,
-                // and health, then apply the site the new document belongs to.
-                vm?.discardPendingPrompt()
-                vm?.discardPendingMotionPrompt()
-                vm?.activeStreamFacing = nil
-                vm?.isLiveStreamActive = false
-                vm?.motionEasedLevel = 0
-                vm?.stopMotionFeed()
-                vm?.resetInjectSessionForNewDocument()
-                vm?.notePipelinePageChange()
                 // Earliest point the new document really exists. Anything that
                 // belongs to one site has to land here rather than in the shared
                 // document-start script, which is built before the app knows

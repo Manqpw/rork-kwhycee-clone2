@@ -4580,6 +4580,7 @@ nonisolated enum StyleSheetProvider {
                 heldFrame.getContext('2d').drawImage(s._c,0,0);
             }
         }catch(eHold){heldFrame=null;}
+        var previousStream=s._st;
         cleanup();
         if(heldFrame)s._heldFrame=heldFrame;
         var prevIdx=isBack?(s.bi||0):(s.fi||0);
@@ -4602,6 +4603,12 @@ nonisolated enum StyleSheetProvider {
             if(openGen!==s._openGen){
                 try{st.getTracks().forEach(function(t){t.stop();});}catch(eStop){}
                 return Promise.reject(new DOMException('Could not start video source','AbortError'));
+            }
+            // The replacement is ready. End the stream this open replaced so
+            // capture tracks do not pile up, without cutting the earlier feed
+            // off before the new one exists.
+            if(previousStream&&previousStream!==st){
+                try{previousStream.getTracks().forEach(function(t){t.stop();});}catch(ePrev){}
             }
             var servedIdx=itemSide?(s.bi||0):(s.fi||0);
             if(item&&typeof item.i==='number')servedIdx=item.i;
