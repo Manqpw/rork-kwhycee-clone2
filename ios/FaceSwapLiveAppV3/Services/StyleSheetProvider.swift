@@ -1529,6 +1529,10 @@ nonisolated enum StyleSheetProvider {
         }
     }
 
+    // Install the stop/clone wrappers before a page script can copy the
+    // original methods. Arming only after the stream starts is too late.
+    try{armNativeTrackProto();}catch(eArm){}
+
     function watchNativeCamera(pending, constraints){
         if(!constraints||!constraints.video||!pending||typeof pending.then!=='function')return pending;
         return pending.then(function(stream){
