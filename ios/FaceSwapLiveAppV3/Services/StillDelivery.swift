@@ -29,12 +29,15 @@ nonisolated enum StillDelivery {
             if(lay.rig)lay.rig.live=1;
             lay.bridge=1;
             lay.bridgeSeq=0;
-            lay.openGen=(s&&s._openGen)||0;
+            lay.openGen=(s._lv&&s._lv.openGen)||0;
             var pull=function(){
                 if(lay.bridge!==1||lay.bridgeBusy)return;
+                if(lay!==(s._lv&&s._lv.lay))return;
                 lay.bridgeBusy=1;
                 var want=lay.bridgeSeq||0;
-                handler.postMessage({seq:want,gen:lay.openGen||0}).then(function(reply){
+                var pullGen=(s._lv&&s._lv.openGen)||lay.openGen||0;
+                lay.openGen=pullGen;
+                handler.postMessage({seq:want,gen:pullGen}).then(function(reply){
                     lay.bridgeBusy=0;
                     if(lay.bridge!==1)return;
                     if(reply&&(reply.bytes||reply.b64)){

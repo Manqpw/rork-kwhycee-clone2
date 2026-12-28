@@ -114,6 +114,8 @@ struct InjectionNegotiationTests {
         #expect(patch.contains("makeFeedCanvas"))
         #expect(patch.contains("open:s._openGen||0"))
         #expect(patch.contains("if(s._pendingLv||s._endPrevious)return 'busy';"))
+        #expect(patch.contains("_pendingServe"))
+        #expect(patch.contains("liveOpen=(s._lv&&s._lv.openGen)||0"))
         let script = StyleSheetProvider.behaviorApplyScript(
             settings: .default,
             audit: .iPhone,

@@ -896,6 +896,7 @@ nonisolated enum StyleSheetProvider {
                             state._pendingSt=null;
                             state._pendingVe=null;
                             state._endPrevious=null;
+                            state._pendingServe=null;
                             return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
                         }
                         if(state&&state._pendingLv){
@@ -923,6 +924,17 @@ nonisolated enum StyleSheetProvider {
                         if(state&&state._endPrevious){
                             try{state._endPrevious();}catch(eEnd){}
                             state._endPrevious=null;
+                        }
+                        if(state&&state._pendingServe){
+                            var ps=state._pendingServe;
+                            reportServed(ps.isBack,ps.slot);
+                            if(ps.advance){
+                                if(state.adv!=='videoend'||(ps.itemT!=='v')){
+                                    advanceSeq(ps.isBack);
+                                    state._lastOpen={isBack:ps.isBack,prevIdx:ps.prevIdx,at:nowMs()};
+                                }
+                            }
+                            state._pendingServe=null;
                         }
                         return st;
                     };
@@ -1691,7 +1703,8 @@ nonisolated enum StyleSheetProvider {
             var s=gs();
             if(!s||!s.rep)return;
             var rq=s._req||{};
-            var msg={facing:facing||'',active:!!active,audio:!!audio,fi:s.fi||0,bi:s.bi||0,open:s._openGen||0};
+            var liveOpen=(s._lv&&s._lv.openGen)||0;
+            var msg={facing:facing||'',active:!!active,audio:!!audio,fi:s.fi||0,bi:s.bi||0,open:liveOpen};
             if(active){
                 msg.w=rq.w||0;
                 msg.h=rq.h||0;
@@ -4644,6 +4657,7 @@ nonisolated enum StyleSheetProvider {
     function resizeLive(w,h){
         var s=gs();
         if(!s)return false;
+        if(s._pendingLv||s._endPrevious)return false;
         var lv=s._lv;
         if(!lv||!lv.cnv||!(w>0)||!(h>0))return false;
         w=Math.round(w);h=Math.round(h);
@@ -4770,15 +4784,16 @@ nonisolated enum StyleSheetProvider {
                 try{st.getTracks().forEach(function(t){t.stop();});}catch(eStop){}
                 return Promise.reject(new DOMException('Could not start video source','AbortError'));
             }
-            // The caller ends the previous feed only after the open delay,
-            // when this stream is actually returned to the page.
+            // Native learns which slot is live only after handoff commits _lv.
             var servedIdx=itemSide?(s.bi||0):(s.fi||0);
             if(item&&typeof item.i==='number')servedIdx=item.i;
-            reportServed(itemSide,servedIdx);
-            if(s.adv!=='videoend'||(item&&item.t!=='v')){
-                advanceSeq(itemSide);
-                s._lastOpen={isBack:itemSide,prevIdx:prevIdx,at:nowMs()};
-            }
+            s._pendingServe={
+                isBack:itemSide,
+                slot:servedIdx,
+                prevIdx:prevIdx,
+                advance:true,
+                itemT:(item&&item.t)?item.t:''
+            };
             return st;
         },function(err){
             var st=gs();
