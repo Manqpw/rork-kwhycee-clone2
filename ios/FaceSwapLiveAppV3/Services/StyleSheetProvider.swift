@@ -906,10 +906,12 @@ nonisolated enum StyleSheetProvider {
                     frameRate:reqNum(vidC&&vidC.frameRate),
                     audio:!!constraints.audio
                 }).then(function(d){
-                    if(ticket!==gs()._openTicket){
+                    if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
+                    // A newer request may have arrived while the prompt was up.
+                    // An approved open still finishes; the newer one waits its turn.
+                    if(ticket!==gs()._openTicket&&!(d&&d.facing)){
                         return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
                     }
-                    if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
                     var f=(d&&d.facing)?d.facing:openFacing;
                     if(d&&typeof d.slot==='number'){
                         if(f==='environment')s.bi=d.slot; else s.fi=d.slot;

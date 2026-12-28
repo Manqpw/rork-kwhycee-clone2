@@ -583,7 +583,7 @@ struct VersionTruthTests {
         #expect(script.contains("c.deviceId=fix(c.deviceId,c.h,'device',c.pinDid);"))
         #expect(script.contains("if(frontCam){s.fp.h=frontCam.h;s.fp.pinDid=frontCam.pinDid;s.fp.pinGid=frontCam.pinGid;}"))
         #expect(script.contains("if(backCam){s.bp.h=backCam.h;s.bp.pinDid=backCam.pinDid;s.bp.pinGid=backCam.pinGid;}"))
-        #expect(script.contains("if((!chosen||(chosen.nat&&chosen.nat[0]<1920)||s.uwAuto)&&facing==='user'&&!pinned&&wantsUltraWide(vidC))"))
+        #expect(script.contains("if(!chosen&&facing==='user'&&!pinned&&wantsUltraWide(vidC))"))
 
         // 4. Fallback camera descriptor when useAuditProfile is off + minW/minH floor in resolveMode.
         #expect(script.contains("if(!chosen){"))
