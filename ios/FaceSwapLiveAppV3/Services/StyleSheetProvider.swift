@@ -880,6 +880,21 @@ nonisolated enum StyleSheetProvider {
                     var left=openSpan-(nowMs()-openAt);
                     var handoff=function(){
                         var state=gs();
+                        if(state&&state._pendingLv){
+                            state._lv=state._pendingLv;
+                            state._c=state._pendingLv.cnv;
+                            state._x=state._pendingLv.ctx;
+                            state._pendingLv=null;
+                        }
+                        if(state&&state._pendingSt){
+                            state._st=state._pendingSt;
+                            state._pendingSt=null;
+                        }
+                        if(state&&state._pendingVe){
+                            state._ve=state._pendingVe;
+                            state._pendingVe=null;
+                        }
+                        try{schedLoop();}catch(eLoop){}
                         if(state&&state._endPrevious){
                             try{state._endPrevious();}catch(eEnd){}
                             state._endPrevious=null;
@@ -2810,6 +2825,26 @@ nonisolated enum StyleSheetProvider {
         s._heldFrame=null;
     }
 
+    // A reopen paints the next feed on its own canvas. The canvas the page is
+    // still capturing stays untouched until that new stream is handed over.
+    function makeFeedCanvas(facing){
+        var s=gs();
+        var isBack=(facing==='environment');
+        var p=isBack?(s.bp||s.fp||{}):(s.fp||{});
+        var w=(p&&p.width)?p.width:1280;
+        var h=(p&&p.height)?p.height:720;
+        var rq=s&&s._req;
+        if(rq&&rq.facing===(isBack?'environment':'user')&&rq.w>0&&rq.h>0){
+            w=rq.w;h=rq.h;
+        }
+        var cnv=document.createElement('canvas');
+        cnv.width=w;cnv.height=h;
+        var ctx=cnv.getContext('2d');
+        tuneContext(ctx);
+        paintHeldFrame(ctx,cnv);
+        return {cnv:cnv,ctx:ctx};
+    }
+
     function safariVideoLabel(isEnv){return isEnv?'Back Camera':'Front Camera';}
     function safariMicLabel(){return 'iPhone Microphone';}
 
@@ -3384,9 +3419,8 @@ nonisolated enum StyleSheetProvider {
     function imageStream(requestedFacing,item,imgSrc){
         return new Promise(function(resolve,reject){
             var s=gs();
-            initCanvas(requestedFacing);
-            var cnv=s._c,ctx=s._x;
-            paintHeldFrame(ctx,cnv);
+            var feed=makeFeedCanvas(requestedFacing);
+            var cnv=feed.cnv,ctx=feed.ctx;
             var isBack=(requestedFacing==='environment');
             var slot=(item&&typeof item.i==='number')?item.i:0;
             // The prepared copy cut for this very frame when one is ready,
@@ -3413,12 +3447,12 @@ nonisolated enum StyleSheetProvider {
                 // The feed owns frame delivery, so a throttled screen clock can
                 // slow the movement but can never stall the stream itself.
                 var st=cnv.captureStream(fps);
-                s._st=st;
+                s._pendingSt=st;
 
                 var interval=1000/(fps||30);
                 var now0=nowMs();
                 var nextAt=now0+interval;
-                s._lv={facing:requestedFacing,cnv:cnv,ctx:ctx,fps:fps,interval:interval,lay:lay,nextAt:nextAt,frames:1,startedAt:now0,lastFrameAt:now0,measuredFps:fps,jitterSec:seedJitter()};
+                s._pendingLv={facing:requestedFacing,cnv:cnv,ctx:ctx,fps:fps,interval:interval,lay:lay,nextAt:nextAt,frames:1,startedAt:now0,lastFrameAt:now0,measuredFps:fps,jitterSec:seedJitter()};
                 s._drawFps=fps;
                 schedLoop();
                 loopedStream(st,requestedFacing).then(resolve);
@@ -3436,9 +3470,8 @@ nonisolated enum StyleSheetProvider {
     function videoStream(requestedFacing,item,vidUrl){
         return new Promise(function(resolve,reject){
             var s=gs();
-            initCanvas(requestedFacing);
-            var cnv=s._c,ctx=s._x;
-            paintHeldFrame(ctx,cnv);
+            var feed=makeFeedCanvas(requestedFacing);
+            var cnv=feed.cnv,ctx=feed.ctx;
             var isBack=(requestedFacing==='environment');
             var slot=(item&&typeof item.i==='number')?item.i:0;
             // The copy encoded for this very frame when one is ready, else the
@@ -3453,7 +3486,7 @@ nonisolated enum StyleSheetProvider {
                 vid.playsInline=true;
                 vid.crossOrigin='anonymous';
                 vid.src=src;
-                s._ve=vid;
+                s._pendingVe=vid;
                 if(advanceOnEnd){
                     vid.addEventListener('ended',function(){
                         advanceSeq(isBack);
@@ -3467,9 +3500,9 @@ nonisolated enum StyleSheetProvider {
                         var lay={k:'v',vid:vid,src:vidUrl,vsrc:loadSrc,blob:blob,slot:slot,z:liveZoomFor(isBack)};
                         paintLayer(lay,ctx,cw,ch,{clear:true,alpha:1});
                         var st=cnv.captureStream(fps);
-                        s._st=st;
+                        s._pendingSt=st;
                         var now0=nowMs();
-                        s._lv={
+                        s._pendingLv={
                             facing:requestedFacing,cnv:cnv,ctx:ctx,fps:fps,
                             interval:1000/(fps||30),nextAt:0,
                             lay:lay,frames:1,startedAt:now0,lastFrameAt:now0,measuredFps:fps,jitterSec:seedJitter()
@@ -3929,10 +3962,15 @@ nonisolated enum StyleSheetProvider {
         if(!s||!s.a){reportStatus('',false);return;}
         s._tick=nowMs();
         var lv=s._lv;
-        if(!lv||!lv.lay){stopLoop(s);return;}
+        var pending=s._pendingLv;
+        if((!lv||!lv.lay)&&(!pending||!pending.lay)){stopLoop(s);return;}
         var fx=s._fx;
-        if(fx&&fx.ph==='run')stepFade(s,lv,fx);
-        else stepSteady(s,lv);
+        if(lv&&lv.lay){
+            if(fx&&fx.ph==='run')stepFade(s,lv,fx);
+            else stepSteady(s,lv);
+        }
+        // The incoming feed animates on its own canvas until handoff.
+        if(pending&&pending.lay&&pending!==lv)stepSteady(s,pending);
         schedLoop();
     }
 
@@ -4584,6 +4622,7 @@ nonisolated enum StyleSheetProvider {
         var previousPcA=s._pcA,previousPcB=s._pcB;
         var previousLive=s._lv,previousVideo=s._ve,previousAudio=s._ac;
         var previousFade=s._fx;
+        var previousGen=s._streamGen||0;
         cleanup();
         if(heldFrame)s._heldFrame=heldFrame;
         var endPrevious=function(){
@@ -4641,6 +4680,7 @@ nonisolated enum StyleSheetProvider {
             s._ac=previousAudio;
             s._pcA=previousPcA;
             s._pcB=previousPcB;
+            s._streamGen=previousGen;
             s._endPrevious=null;
             try{schedLoop();}catch(eLoop){}
             return Promise.reject(new DOMException('Could not start video source','NotFoundError'));
@@ -4663,8 +4703,11 @@ nonisolated enum StyleSheetProvider {
         },function(err){
             var st=gs();
             if(st){
+                if(st._pendingVe){
+                    try{st._pendingVe.pause();st._pendingVe.removeAttribute('src');st._pendingVe.load();}catch(eBad){}
+                }
                 if(st._ve&&st._ve!==previousVideo){
-                    try{st._ve.pause();st._ve.removeAttribute('src');st._ve.load();}catch(eBad){}
+                    try{st._ve.pause();st._ve.removeAttribute('src');st._ve.load();}catch(eBad2){}
                 }
                 st._st=previousStream;
                 st._lv=previousLive;
@@ -4672,12 +4715,11 @@ nonisolated enum StyleSheetProvider {
                 st._ac=previousAudio;
                 st._pcA=previousPcA;
                 st._pcB=previousPcB;
+                st._streamGen=previousGen;
+                st._pendingLv=null;
+                st._pendingSt=null;
+                st._pendingVe=null;
                 st._endPrevious=null;
-                try{
-                    if(previousLive&&previousLive.lay&&st._x&&st._c){
-                        paintLayer(previousLive.lay,st._x,st._c.width,st._c.height,{clear:true,alpha:1});
-                    }
-                }catch(ePaint){}
             }
             try{schedLoop();}catch(eLoop){}
             return Promise.reject(err);
