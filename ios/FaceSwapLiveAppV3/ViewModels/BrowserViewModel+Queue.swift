@@ -34,7 +34,7 @@ extension BrowserViewModel {
     /// own queue, which is the only way a call reads the change as movement
     /// rather than a cut. With nothing live this is the plain queue step it has
     /// always been. Never touches files, the photo chooser or the real camera.
-    func nextMedia() {
+    func nextMedia(retriesLeft: Int = 12) {
         guard let webView else {
             advanceBothQueues()
             return
@@ -43,7 +43,14 @@ extension BrowserViewModel {
             Task { @MainActor in
                 guard let self else { return }
                 let outcome = (result as? String) ?? "none"
-                if outcome == "busy" { return }
+                if outcome == "busy" {
+                    // A camera open holds the handoff for about a second.
+                    // Dropping Next here would lose the press.
+                    guard retriesLeft > 0 else { return }
+                    try? await Task.sleep(for: .milliseconds(150))
+                    self.nextMedia(retriesLeft: retriesLeft - 1)
+                    return
+                }
                 guard outcome.hasPrefix("fade") else {
                     self.advanceBothQueues()
                     return
