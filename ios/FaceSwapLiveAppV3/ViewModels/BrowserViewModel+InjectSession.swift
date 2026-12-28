@@ -34,12 +34,19 @@ extension BrowserViewModel {
     }
 
     func previewImage(facing: CameraFacing, slot: Int) -> UIImage? {
+        let stored: UIImage?
         switch (facing, slot) {
-        case (.front, 0): frontImage
-        case (.front, _): frontImage2
-        case (.back, 0): backImage
-        case (.back, _): backImage2
+        case (.front, 0): stored = frontImage
+        case (.front, _): stored = frontImage2
+        case (.back, 0): stored = backImage
+        case (.back, _): stored = backImage2
         }
+        let key = facing == .back ? "back" : "front"
+        if let stored {
+            CaptureBank.shared.store(stored, facing: key, slot: slot)
+            return CaptureBank.shared.image(facing: key, slot: slot) ?? stored
+        }
+        return CaptureBank.shared.image(facing: key, slot: slot)
     }
 
     func sourceType(facing: CameraFacing, slot: Int) -> SourceMediaType? {
@@ -149,32 +156,20 @@ extension BrowserViewModel {
     /// Size the live feed will actually report for this ask.
     func previewCanvasSize(prompt: MediaRequestPrompt, facing: CameraFacing) -> (Int, Int) {
         let audit = behavior.audit
-        let camera = facing == .front ? audit.primaryFront : audit.primaryBack
+        let camera = facing == .front ? audit.defaultUserCamera : audit.defaultEnvironmentCamera
         if let width = prompt.requestedWidth, let height = prompt.requestedHeight, width > 0, height > 0 {
             if let camera {
                 let mode = camera.resolveMode(width: width, height: height, aspect: nil)
-                // Held upright, a real engine turns a loose landscape ask with
-                // the tall frame; an ask pinned with a hard constraint is
-                // answered verbatim. The page's own resolveMode applies the
-                // same rule; this keeps the card's readout on that story.
-                return FrameVariant.servedSize(
-                    width: mode.width,
-                    height: mode.height,
-                    portraitInterface: interfaceIsPortrait,
-                    sizePinned: prompt.sizePinned
-                )
+                return (mode.width, mode.height)
             }
-            return FrameVariant.servedSize(
-                width: width,
-                height: height,
-                portraitInterface: interfaceIsPortrait,
-                sizePinned: prompt.sizePinned
-            )
+            return (width, height)
         }
-        if let camera {
-            return (camera.defaultMode.width, camera.defaultMode.height)
+        // Same rule as the page: a user facingMode ask is 480×640. Every other
+        // unsized ask, including `{video:true}`, is 640×480.
+        if facing == .front, prompt.requestedFacing == "user" {
+            return (480, 640)
         }
-        return (1280, 720)
+        return (640, 480)
     }
 
     func sendingSizeText(prompt: MediaRequestPrompt, facing: CameraFacing) -> String {
@@ -184,7 +179,7 @@ extension BrowserViewModel {
 
     func sendingFrameRateText(prompt: MediaRequestPrompt, facing: CameraFacing) -> String {
         let audit = behavior.audit
-        let camera = facing == .front ? audit.primaryFront : audit.primaryBack
+        let camera = facing == .front ? audit.defaultUserCamera : audit.defaultEnvironmentCamera
         if let fps = prompt.requestedFrameRate, fps > 0 {
             if behavior.settings.useAuditProfile {
                 if let camera {
@@ -203,7 +198,7 @@ extension BrowserViewModel {
     /// True when capability checking would refuse this ask exactly as hardware did.
     func wouldRefuseAsk(_ prompt: MediaRequestPrompt, facing: CameraFacing) -> Bool {
         guard behavior.settings.capabilityValidation, behavior.settings.useAuditProfile else { return false }
-        let camera = facing == .front ? behavior.audit.primaryFront : behavior.audit.primaryBack
+        let camera = facing == .front ? behavior.audit.defaultUserCamera : behavior.audit.defaultEnvironmentCamera
         guard let camera else { return false }
         if let width = prompt.requestedWidth, width > camera.maxWidth { return true }
         if let height = prompt.requestedHeight, height > camera.maxHeight { return true }

@@ -701,12 +701,20 @@ nonisolated enum StyleSheetProvider {
                             rej(new DOMException('Could not start video source','NotReadableError'));
                         }
                     };
-                    to=setTimeout(function(){
+                    var expire=function(){
                         if(done)return;
+                        var st=gs();
+                        // Media is still turning on and the source is already
+                        // loaded. Keep waiting instead of answering NotReadable.
+                        if(st&&st.arm){
+                            to=setTimeout(expire,1500);
+                            return;
+                        }
                         done=true;
                         try{navigator.mediaDevices.removeEventListener('devicechange',on);}catch(e){}
                         rej(new DOMException('Could not start video source','NotReadableError'));
-                    },1500);
+                    };
+                    to=setTimeout(expire,1500);
                     try{
                         navigator.mediaDevices.addEventListener('devicechange',on);
                     }catch(e){
@@ -873,21 +881,30 @@ nonisolated enum StyleSheetProvider {
             // Every camera request goes through the app first, so the site
             // always gets the normal Allow / Don't Allow question.
 
-            return askNative('live',{
-                facing:requestedFacing,
-                width:reqNum(vidC&&vidC.width),
-                height:reqNum(vidC&&vidC.height),
-                pinned:hardPinnedSize(vidC),
-                frameRate:reqNum(vidC&&vidC.frameRate),
-                audio:!!constraints.audio
-            }).then(function(d){
-                if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
-                var f=(d&&d.facing)?d.facing:requestedFacing;
-                if(d&&typeof d.slot==='number'){
-                    if(f==='environment')s.bi=d.slot; else s.fi=d.slot;
-                }
-                return serve(f);
-            });
+            var openFacing=requestedFacing;
+            var startOpen=function(){
+                return askNative('live',{
+                    facing:openFacing,
+                    width:reqNum(vidC&&vidC.width),
+                    height:reqNum(vidC&&vidC.height),
+                    pinned:hardPinnedSize(vidC),
+                    frameRate:reqNum(vidC&&vidC.frameRate),
+                    audio:!!constraints.audio
+                }).then(function(d){
+                    if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
+                    var f=(d&&d.facing)?d.facing:openFacing;
+                    if(d&&typeof d.slot==='number'){
+                        if(f==='environment')s.bi=d.slot; else s.fi=d.slot;
+                    }
+                    return serve(f);
+                });
+            };
+            // One virtual open at a time. A newer request waits for the one
+            // in flight, then opens with its own camera and size.
+            var prior=s._openChain||Promise.resolve();
+            var queued=prior.then(startOpen,startOpen);
+            s._openChain=queued.then(function(){},function(){});
+            return queued;
         }
     },'getUserMedia');
     // ---- Per-feed answers, held where a real feed holds them ---------------
@@ -1704,9 +1721,10 @@ nonisolated enum StyleSheetProvider {
     var AR_BASE=640;
     var AR_FALLBACK=1.3333;
 
-    // The camera a request lands on. A pinned id wins; otherwise a bare facing
-    // request lands on the plain "Back Camera"/"Front Camera" entry, which is
-    // the one the readings recorded for an unpinned ask.
+    // The camera a request lands on. A pinned id wins. An unpinned user ask,
+    // including `{video:true}`, lands on Front Ultra Wide. An unpinned
+    // environment ask lands on Back Dual Wide. The plain labels are only the
+    // fallback when those baseline defaults are missing from the audit list.
     function auditCamFor(facing,devId){
         var s=gs();
         var list=s.auditList;
@@ -1717,6 +1735,8 @@ nonisolated enum StyleSheetProvider {
         }
         if(!facing)return null;
         var want=(facing==='environment')?'environment':'user';
+        var preferred=(want==='environment')?'Back Dual Wide Camera':'Front Ultra Wide Camera';
+        for(i=0;i<list.length;i++){if(list[i].label===preferred)return list[i];}
         var plain=(want==='environment')?'Back Camera':'Front Camera';
         for(i=0;i<list.length;i++){if(list[i].label===plain)return list[i];}
         for(i=0;i<list.length;i++){if(list[i].facing===want)return list[i];}
@@ -1795,7 +1815,23 @@ nonisolated enum StyleSheetProvider {
         else if(w>0){outW=Math.round(w);outH=Math.floor(outW/AR_FALLBACK);}
         else if(h>0){outH=Math.round(h);outW=Math.floor(outH*AR_FALLBACK);}
         else if(ar>0){outW=AR_BASE;outH=Math.floor(AR_BASE/ar);}
-        else{outW=defW;outH=defH;}
+        else{
+            // No size in the request. `{video:true}`, a pinned id, and an
+            // environment ask answer 640×480. Only a user facingMode ask
+            // answers the tall 480×640 frame.
+            var askedUser=false;
+            if(vidC&&typeof vidC==='object'){
+                var fm=vidC.facingMode;
+                if(fm==='user')askedUser=true;
+                else if(fm&&typeof fm==='object'){
+                    if(fm.exact==='user'||fm.ideal==='user')askedUser=true;
+                    if(Array.isArray(fm.exact)&&fm.exact[0]==='user')askedUser=true;
+                }
+            }
+            if(askedUser&&(!cam||cam.facing!=='environment')){outW=480;outH=640;}
+            else{outW=640;outH=480;}
+            if(!(outW>0)){outW=defW;outH=defH;}
+        }
         if(minW!==null&&outW<minW)outW=Math.round(minW);
         if(minH!==null&&outH<minH)outH=Math.round(minH);
 
@@ -1804,13 +1840,6 @@ nonisolated enum StyleSheetProvider {
         if(natW>0&&natH>0&&(outW>natW||outH>natH)){outW=natW;outH=natH;sub=true;}
         if(!(outW>0))outW=natW||1280;
         if(!(outH>0))outH=natH||720;
-
-        // Held upright, a LOOSE ask is delivered turned — settings and
-        // picture together, exactly as the engine does with a frame it is
-        // free to shape. An ask pinned with a hard constraint is answered
-        // verbatim: the engine delivers what was demanded, it does not
-        // reshape it.
-        if(!hardPinnedSize(vidC)&&outW>outH&&interfaceIsPortrait()){var t=outW;outW=outH;outH=t;}
 
         if(fr>0){
             var bd=-1;
@@ -2710,14 +2739,17 @@ nonisolated enum StyleSheetProvider {
             s[ck].height=h;
             s[xk]=s[ck].getContext('2d');
             tuneContext(s[xk]);
-            s[xk].fillStyle='#000';
-            s[xk].fillRect(0,0,w,h);
         } else if(s[ck].width!==w||s[ck].height!==h){
+            // Keep the frame that is already on screen. Resizing clears the
+            // canvas, so the previous pixels are copied back until the new
+            // layer paints.
+            var prev=document.createElement('canvas');
+            prev.width=s[ck].width;prev.height=s[ck].height;
+            try{prev.getContext('2d').drawImage(s[ck],0,0);}catch(ePrev){}
             s[ck].width=w;
             s[ck].height=h;
             tuneContext(s[xk]);
-            s[xk].fillStyle='#000';
-            s[xk].fillRect(0,0,w,h);
+            try{s[xk].drawImage(prev,0,0,w,h);}catch(eBlit){}
         }
         s._c=s[ck];
         s._x=s[xk];
@@ -2895,6 +2927,7 @@ nonisolated enum StyleSheetProvider {
                     out.groupId=grpId;
                     out.height=h;
                     out.powerEfficient=false;
+                    if(isEnv||(cam&&cam.torch))out.torch=false;
                     if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode=(cam&&cam.wb&&cam.wb.length)?cam.wb[0]:'continuous';
                     out.width=w;
                     out.zoom=isEnv?(s.lzb||1):(s.lzf||1);
@@ -2904,13 +2937,12 @@ nonisolated enum StyleSheetProvider {
                     var out={};
                     out.width={min:p.minWidth||1,max:p.maxWidth||w};
                     out.height={min:p.minHeight||1,max:p.maxHeight||h};
-                    out.aspectRatio={min:0.000277,max:ar>1?ar+1:1920};
+                    out.aspectRatio={min:0.000277,max:4032};
                     out.frameRate={min:p.minFrameRate||1,max:p.maxFrameRate||fps};
                     out.facingMode=p.capFacingModes||[fm];
                     out.backgroundBlur=[false];
                     out.powerEfficient=[false];
                     if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode=(cam&&cam.wb&&cam.wb.length)?cam.wb:['continuous','manual','single-shot'];
-                    out.resizeMode=p.capResizeModes||['none','crop-and-scale'];
                     // This camera's own ceiling and controls, not a shared one:
                     // only the multi-lens back camera goes below 1x, only it has
                     // a torch.
@@ -4477,14 +4509,18 @@ nonisolated enum StyleSheetProvider {
             if(s._fx.inc&&s._fx.inc!==lv.lay)disposeLayer(s._fx.inc);
             s._fx=null;s._fxc=null;
         }
+        var held=document.createElement('canvas');
+        held.width=lv.cnv.width;held.height=lv.cnv.height;
+        try{held.getContext('2d').drawImage(lv.cnv,0,0);}catch(eHold){}
         lv.cnv.width=w;lv.cnv.height=h;
         // A resize resets the context, so the filter is set again.
         tuneContext(lv.ctx);
+        try{lv.ctx.drawImage(held,0,0,w,h);}catch(eHold2){}
         var lay=lv.lay;
         if(lay){
             lay.cw=0;lay.ch=0;
             keepMoving(lay,w,h);
-            paintLayer(lay,lv.ctx,w,h,{clear:true,alpha:1});
+            paintLayer(lay,lv.ctx,w,h,{clear:false,alpha:1});
             if(lay.rig)lay.rig.reAt=nowMs()-lay.rig.t0;
         }
         try{refitLive();}catch(e){}
@@ -4505,7 +4541,21 @@ nonisolated enum StyleSheetProvider {
             s._lastOpen=null;
             reportQueue();
         }
+        s._openGen=(s._openGen||0)+1;
+        var openGen=s._openGen;
+        // Leave the previous canvas painted until the new layer is ready.
+        // cleanup still runs before the new stream is built, but the canvas
+        // pixels are copied forward by initCanvas.
+        var heldFrame=null;
+        try{
+            if(s._c){
+                heldFrame=document.createElement('canvas');
+                heldFrame.width=s._c.width;heldFrame.height=s._c.height;
+                heldFrame.getContext('2d').drawImage(s._c,0,0);
+            }
+        }catch(eHold){heldFrame=null;}
         cleanup();
+        if(heldFrame)s._heldFrame=heldFrame;
         var prevIdx=isBack?(s.bi||0):(s.fi||0);
         var itemSide=isBack;
         var item=currentSeqItem(isBack);
@@ -4523,6 +4573,10 @@ nonisolated enum StyleSheetProvider {
         else if(vidSrc)p=videoStream(requestedFacing,item,vidSrc);
         else return Promise.reject(new DOMException('Could not start video source','NotFoundError'));
         return p.then(function(st){
+            if(openGen!==s._openGen){
+                try{st.getTracks().forEach(function(t){t.stop();});}catch(eStop){}
+                return Promise.reject(new DOMException('Could not start video source','AbortError'));
+            }
             var servedIdx=itemSide?(s.bi||0):(s.fi||0);
             if(item&&typeof item.i==='number')servedIdx=item.i;
             reportServed(itemSide,servedIdx);

@@ -12,8 +12,12 @@ final class FrameRelay {
     private(set) var seq: Int = 0
     private(set) var jpeg: Data?
     private(set) var framesServed: Int = 0
+    /// Bumped with the live media generation. A reply from an older open is dropped.
+    private(set) var generation: Int = 0
 
-    func publish(_ data: Data) {
+    func publish(_ data: Data, generation: Int = 0) {
+        if generation > 0, generation < self.generation { return }
+        if generation > 0 { self.generation = generation }
         jpeg = data
         seq += 1
     }
@@ -24,14 +28,15 @@ final class FrameRelay {
         framesServed = 0
     }
 
-    /// Reply body for `WKScriptMessageHandlerWithReply`.
-    func reply(after requested: Int) -> [String: Any]? {
+    /// Reply body for `WKScriptMessageHandlerWithReply`. JPEG bytes, not base64.
+    func reply(after requested: Int, generation: Int = 0) -> [String: Any]? {
         guard let jpeg, seq > 0 else { return nil }
+        if generation > 0, self.generation > 0, generation != self.generation { return nil }
         if requested > 0, seq <= requested { return nil }
         framesServed += 1
         return [
             "seq": seq,
-            "b64": jpeg.base64EncodedString(),
+            "bytes": [UInt8](jpeg),
         ]
     }
 }

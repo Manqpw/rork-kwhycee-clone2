@@ -242,11 +242,15 @@ final class LivingStillDriver {
         }
         // The rendered picture is the feed truth: the look-in shows it.
         viewModel.livingPreview = picture
-        guard let jpeg = picture.jpegData(compressionQuality: 0.72) else { return }
-        lastJpegBytes = jpeg.count
-        FrameRelay.shared.publish(jpeg)
-        server.start()
-        server.publish(jpeg)
+        let generation = viewModel.mediaGeneration
+        let rendered = picture
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let jpeg = rendered.jpegData(compressionQuality: 0.72) else { return }
+            await MainActor.run {
+                self?.lastJpegBytes = jpeg.count
+                FrameRelay.shared.publish(jpeg, generation: generation)
+            }
+        }
         attachIfNeeded()
         if tickCount % 6 == 0 || renderedFrames <= 3 {
             syncTelemetry(isFeedingPage: true, gateReason: "Feeding page at 30 fps")

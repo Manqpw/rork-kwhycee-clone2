@@ -450,7 +450,8 @@ struct BrowserWebContainer: UIViewRepresentable {
             // WebKit delivers JS numbers as NSNumber; a plain `as? Int`
             // can fail and pin every pull to seq 0, resending one frame.
             let requested = ((message.body as? [String: Any])?["seq"] as? NSNumber)?.intValue ?? 0
-            if let reply = FrameRelay.shared.reply(after: requested) {
+            let generation = ((message.body as? [String: Any])?["gen"] as? NSNumber)?.intValue ?? 0
+            if let reply = FrameRelay.shared.reply(after: requested, generation: generation) {
                 replyHandler(reply, nil)
             } else {
                 replyHandler(nil, "no frame")

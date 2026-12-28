@@ -54,6 +54,7 @@ extension BrowserViewModel {
                     self.backQueueIndex = Int(parts[2]) ?? self.backQueueIndex
                 }
                 // Only the live camera's queue moved, so flash only that one.
+                self.mediaGeneration += 1
                 self.markMediaFading()
             }
         }

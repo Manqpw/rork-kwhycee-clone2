@@ -29,18 +29,28 @@ nonisolated enum StillDelivery {
             if(lay.rig)lay.rig.live=1;
             lay.bridge=1;
             lay.bridgeSeq=0;
+            lay.openGen=(s&&s._openGen)||0;
             var pull=function(){
                 if(lay.bridge!==1||lay.bridgeBusy)return;
                 lay.bridgeBusy=1;
                 var want=lay.bridgeSeq||0;
-                handler.postMessage({seq:want}).then(function(reply){
+                handler.postMessage({seq:want,gen:lay.openGen||0}).then(function(reply){
                     lay.bridgeBusy=0;
                     if(lay.bridge!==1)return;
-                    if(reply&&reply.b64){
+                    if(reply&&(reply.bytes||reply.b64)){
                         var seq=reply.seq||0;
                         if(seq>=want){
                             lay.bridgeSeq=seq;
-                            img.src='data:image/jpeg;base64,'+reply.b64;
+                            if(reply.bytes){
+                                var raw=reply.bytes;
+                                var u8=raw instanceof Uint8Array?raw:new Uint8Array(raw);
+                                var blob=new Blob([u8],{type:'image/jpeg'});
+                                if(lay.bridgeURL)try{URL.revokeObjectURL(lay.bridgeURL);}catch(eUrl){}
+                                lay.bridgeURL=URL.createObjectURL(blob);
+                                img.src=lay.bridgeURL;
+                            }else{
+                                img.src='data:image/jpeg;base64,'+reply.b64;
+                            }
                         }
                     }
                     lay.bridgeTimer=setTimeout(pull,33);
