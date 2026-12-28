@@ -31,7 +31,8 @@ final class FrameRelay {
     /// Reply body for `WKScriptMessageHandlerWithReply`. JPEG bytes, not base64.
     func reply(after requested: Int, generation: Int = 0) -> [String: Any]? {
         guard let jpeg, seq > 0 else { return nil }
-        if generation > 0, self.generation > 0, generation != self.generation { return nil }
+        // Page open generation and native media generation are different
+        // clocks. Stale pulls are dropped by sequence, not by comparing them.
         if requested > 0, seq <= requested { return nil }
         framesServed += 1
         return [

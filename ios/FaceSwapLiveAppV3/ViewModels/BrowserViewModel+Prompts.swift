@@ -137,6 +137,9 @@ extension BrowserViewModel {
             }
             if let width = (payload["w"] as? NSNumber)?.intValue, width > 0 { negotiatedWidth = width }
             if let height = (payload["h"] as? NSNumber)?.intValue, height > 0 { negotiatedHeight = height }
+            if active, !wasActive {
+                mediaGeneration += 1
+            }
             isLiveStreamActive = active
             // Injected status must not move a native camera claim. With media
             // off, WebKit owns the device and never posts this ping; a delayed
@@ -249,6 +252,7 @@ extension BrowserViewModel {
             host: host,
             pageURL: pageURL,
             requestedFacing: requestedFacing,
+            facingExplicit: info["facingExplicit"] as? Bool ?? false,
             requestedWidth: (info["width"] as? NSNumber)?.intValue,
             requestedHeight: (info["height"] as? NSNumber)?.intValue,
             requestedFrameRate: (info["frameRate"] as? NSNumber)?.doubleValue,

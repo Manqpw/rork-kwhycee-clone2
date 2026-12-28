@@ -42,18 +42,12 @@ extension BrowserViewModel {
         case (.back, _): stored = backImage2
         }
         let key = facing == .back ? "back" : "front"
-        if let stored {
-            CaptureBank.shared.store(stored, facing: key, slot: slot)
+        guard let stored else {
+            CaptureBank.shared.invalidate(facing: key, slot: slot)
+            return nil
         }
-        if negotiatedWidth > 0, negotiatedHeight > 0 {
-            return CaptureBank.shared.prepared(
-                facing: key,
-                slot: slot,
-                width: negotiatedWidth,
-                height: negotiatedHeight
-            )
-        }
-        return CaptureBank.shared.image(facing: key, slot: slot)
+        CaptureBank.shared.store(stored, facing: key, slot: slot)
+        return stored
     }
 
     func sourceType(facing: CameraFacing, slot: Int) -> SourceMediaType? {
@@ -173,7 +167,7 @@ extension BrowserViewModel {
         }
         // Same rule as the page: a user facingMode ask is 480×640. Every other
         // unsized ask, including `{video:true}`, is 640×480.
-        if facing == .front, prompt.requestedFacing == "user" {
+        if facing == .front, prompt.facingExplicit, prompt.requestedFacing == "user" {
             return (480, 640)
         }
         return (640, 480)

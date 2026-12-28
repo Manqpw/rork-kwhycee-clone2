@@ -25,6 +25,8 @@ final class LivingStillDriver {
     private var pollMisses = 0
     private var lastGeneration = 0
     private var tickCount = 0
+    private var encodeSeq = 0
+    private var publishedSeq = 0
     /// Recent tick timestamps, for the measured draw rate the readouts show.
     private var fpsSamples: [TimeInterval] = []
     /// One entry per media slot (so the cache never outgrows the four slots),
@@ -244,10 +246,14 @@ final class LivingStillDriver {
         viewModel.livingPreview = picture
         let generation = viewModel.mediaGeneration
         let rendered = picture
+        encodeSeq += 1
+        let ticket = encodeSeq
         Task.detached(priority: .userInitiated) { [weak self] in
             guard let jpeg = rendered.jpegData(compressionQuality: 0.72) else { return }
             await MainActor.run {
-                self?.lastJpegBytes = jpeg.count
+                guard let self, ticket >= self.publishedSeq else { return }
+                self.publishedSeq = ticket
+                self.lastJpegBytes = jpeg.count
                 FrameRelay.shared.publish(jpeg, generation: generation)
             }
         }

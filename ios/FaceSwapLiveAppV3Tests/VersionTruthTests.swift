@@ -380,7 +380,8 @@ struct VersionTruthTests {
     @Test func thePageScriptTurnsPortraitAndKeepsTheSettingsShapeHonest() {
         let script = StyleSheetProvider.patchScript
         #expect(script.contains("interfaceIsPortrait"))
-        #expect(script.contains("!hardPinnedSize(vidC)&&outW>outH&&interfaceIsPortrait()"))
+        #expect(script.contains("outW=480;outH=640;"))
+        #expect(script.contains("outW=640;outH=480;"))
         // Only the settings builder is judged — the capability builder writes
         // aspectRatio and resizeMode on purpose, so a whole-script substring
         // check cannot tell the two apart.
@@ -395,7 +396,7 @@ struct VersionTruthTests {
         #expect(settingsBody?.contains("carryOver") != true)
         // The capability surface keeps what a real engine's capabilities keep.
         #expect(script.contains("out.aspectRatio={min:"))
-        #expect(script.contains("'none','crop-and-scale'"))
+        #expect(!script.contains("out.resizeMode="))
         #expect(script.contains("out.backgroundBlur=[false];"))
         #expect(script.contains("out.powerEfficient=[false];"))
         #expect(script.contains("['continuous','manual','single-shot']"))

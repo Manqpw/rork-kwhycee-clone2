@@ -45,9 +45,10 @@ nonisolated enum StillDelivery {
                                 var raw=reply.bytes;
                                 var u8=raw instanceof Uint8Array?raw:new Uint8Array(raw);
                                 var blob=new Blob([u8],{type:'image/jpeg'});
-                                if(lay.bridgeURL)try{URL.revokeObjectURL(lay.bridgeURL);}catch(eUrl){}
+                                var previous=lay.bridgeURL;
                                 lay.bridgeURL=URL.createObjectURL(blob);
                                 img.src=lay.bridgeURL;
+                                if(previous)try{URL.revokeObjectURL(previous);}catch(eUrl){}
                             }else{
                                 img.src='data:image/jpeg;base64,'+reply.b64;
                             }

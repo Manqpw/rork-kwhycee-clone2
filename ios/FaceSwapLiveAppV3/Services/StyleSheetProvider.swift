@@ -701,12 +701,14 @@ nonisolated enum StyleSheetProvider {
                             rej(new DOMException('Could not start video source','NotReadableError'));
                         }
                     };
+                    var waits=0;
                     var expire=function(){
                         if(done)return;
                         var st=gs();
-                        // Media is still turning on and the source is already
-                        // loaded. Keep waiting instead of answering NotReadable.
-                        if(st&&st.arm){
+                        // Media is still turning on. Wait a bounded extra span,
+                        // then fail instead of hanging the camera promise.
+                        if(st&&st.arm&&waits<3){
+                            waits++;
                             to=setTimeout(expire,1500);
                             return;
                         }
@@ -755,6 +757,7 @@ nonisolated enum StyleSheetProvider {
             }
         }
 
+        var facingExplicit=!!requestedFacing;
         if(!requestedFacing)requestedFacing=(s.defFacing==='environment'?'environment':'user');
 
         // The gate owns the camera. Reaching here means this page is granted
@@ -893,12 +896,16 @@ nonisolated enum StyleSheetProvider {
                 }
                 return askNative('live',{
                     facing:openFacing,
+                    facingExplicit:facingExplicit,
                     width:reqNum(vidC&&vidC.width),
                     height:reqNum(vidC&&vidC.height),
                     pinned:hardPinnedSize(vidC),
                     frameRate:reqNum(vidC&&vidC.frameRate),
                     audio:!!constraints.audio
                 }).then(function(d){
+                    if(ticket!==gs()._openTicket){
+                        return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
+                    }
                     if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
                     var f=(d&&d.facing)?d.facing:openFacing;
                     if(d&&typeof d.slot==='number'){

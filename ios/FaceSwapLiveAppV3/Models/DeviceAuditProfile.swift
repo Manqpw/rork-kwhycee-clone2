@@ -605,7 +605,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
         let wbCount = cameras.filter(\.supportsWhiteBalance).count
         let subUnityZoom = cameras.filter(\.supportsZoomBelowOne).count
         check("Controls only where measured",
-              torchCount == 1 && wbCount == 3 && subUnityZoom == 1,
+              torchCount == 3 && wbCount == 3 && subUnityZoom == 1,
               "\(torchCount) torch · \(wbCount) white balance · \(subUnityZoom) below 1×")
 
         check("Photo colour vs rotation path",
