@@ -742,6 +742,7 @@ nonisolated enum StyleSheetProvider {
         var backId=bp.deviceId||expandId('f1b5e02c','device');
         var isVCam=false;
         var requestedFacing=null;
+        var facingExplicit=false;
 
         if(typeof vidC==='object'){
             var reqDid=extractDeviceId(vidC);
@@ -753,11 +754,13 @@ nonisolated enum StyleSheetProvider {
             }
             if(!requestedFacing){
                 var facing=extractFacing(vidC);
-                if(facing)requestedFacing=facing;
+                if(facing){
+                    requestedFacing=facing;
+                    facingExplicit=true;
+                }
             }
         }
 
-        var facingExplicit=!!requestedFacing;
         if(!requestedFacing)requestedFacing=(s.defFacing==='environment'?'environment':'user');
 
         // The gate owns the camera. Reaching here means this page is granted

@@ -252,7 +252,8 @@ extension BrowserViewModel {
             host: host,
             pageURL: pageURL,
             requestedFacing: requestedFacing,
-            facingExplicit: info["facingExplicit"] as? Bool ?? false,
+            facingExplicit: (info["facingExplicit"] as? Bool)
+                ?? ((info["facingExplicit"] as? NSNumber)?.boolValue ?? false),
             requestedWidth: (info["width"] as? NSNumber)?.intValue,
             requestedHeight: (info["height"] as? NSNumber)?.intValue,
             requestedFrameRate: (info["frameRate"] as? NSNumber)?.doubleValue,
