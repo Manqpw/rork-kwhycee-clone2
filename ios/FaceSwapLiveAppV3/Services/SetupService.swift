@@ -49,6 +49,15 @@ final class SetupService {
     private let mediaTestService = MediaTestService()
     private let fingerprintService = FingerprintService()
 
+    init() {
+        CameraArbiter.shared.registerStop(.testClip) {
+            // Motion-match shares this owner and stops its own recorder.
+            // Setup must drop whichever capture session it currently holds,
+            // or a preempted scan keeps the device after the arbiter moves on.
+            SetupCameraHold.shared.stopNow()
+        }
+    }
+
     func runFullScan() async -> DeviceProfile? {
         isScanning = true
         progress = 0
@@ -246,7 +255,13 @@ final class SetupService {
         ]
         var supportedPresetNames: [String] = []
         let tempSession = AVCaptureSession()
-        if let input = try? AVCaptureDeviceInput(device: device) {
+        let setupHeld = CameraArbiter.shared.acquireSetup()
+        defer {
+            SetupCameraHold.shared.detach(tempSession)
+            if setupHeld { CameraArbiter.shared.releaseSetup() }
+        }
+        if setupHeld, let input = try? AVCaptureDeviceInput(device: device) {
+            SetupCameraHold.shared.attach(tempSession)
             tempSession.beginConfiguration()
             if tempSession.canAddInput(input) {
                 tempSession.addInput(input)
@@ -495,6 +510,23 @@ final class SetupService {
         let outputURL = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString + ".mov")
         let deviceID = device.uniqueID
+        // `testDevice` already holds the setup claim while it records. Taking
+        // it again and releasing it here would drop the camera before that
+        // device test finishes.
+        // Motion Match uses the same `.testClip` owner. Only a setup hold
+        // that is already current may reuse the claim.
+        let alreadyHeld = CameraArbiter.shared.owner == .testClip
+            && SetupCameraHold.shared.hasSession
+        if !alreadyHeld {
+            guard CameraArbiter.shared.acquireSetup() else { return nil }
+        }
+        defer {
+            // Stop the clip session before the claim is released. A timeout
+            // cancels the recording task, and the camera must be down before
+            // anyone else is allowed to open it.
+            SetupCameraHold.shared.stopNow()
+            if !alreadyHeld { CameraArbiter.shared.releaseSetup() }
+        }
         return await withTimeout(.seconds(5)) {
             await TestClipRecording.record(deviceID: deviceID, to: outputURL)
         } ?? nil
@@ -957,6 +989,84 @@ final class SetupService {
     }
 }
 
+/// The setup capture session that is open right now, if any. Preemption stops
+/// it from the arbiter handler; the scan task then sees a dead session and
+/// returns. `AVCaptureSession` is safe to stop from another thread.
+nonisolated final class SetupCameraHold: @unchecked Sendable {
+    static let shared = SetupCameraHold()
+
+    private let lock = NSLock()
+    private var session: AVCaptureSession?
+    private var movie: AVCaptureMovieFileOutput?
+    /// Bumped by `stopNow` so a recording that starts after preemption can
+    /// see that its claim is already gone and shut the session down again.
+    private var epoch = 0
+
+    var hasSession: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return session != nil
+    }
+
+    @discardableResult
+    func attach(_ session: AVCaptureSession, movie: AVCaptureMovieFileOutput? = nil) -> Int {
+        lock.lock()
+        self.session = session
+        self.movie = movie
+        let current = epoch
+        lock.unlock()
+        return current
+    }
+
+    func detach(_ session: AVCaptureSession) {
+        lock.lock()
+        if self.session === session {
+            self.session = nil
+            self.movie = nil
+        }
+        lock.unlock()
+    }
+
+    func isCurrent(_ epoch: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return self.epoch == epoch
+    }
+
+    func currentEpoch() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return epoch
+    }
+
+    func stopNow() {
+        lock.lock()
+        epoch += 1
+        let session = self.session
+        let movie = self.movie
+        self.session = nil
+        self.movie = nil
+        lock.unlock()
+        if movie?.isRecording == true {
+            movie?.stopRecording()
+        }
+        if session?.isRunning == true {
+            session?.stopRunning()
+        }
+    }
+
+    /// Starts the session only while this claim is still the live one. The
+    /// lock covers the epoch check and `startRunning`, so preemption cannot
+    /// land between them and let a stale scan reopen the camera.
+    func startIfCurrent(_ claim: Int, session: AVCaptureSession) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard epoch == claim else { return false }
+        session.startRunning()
+        return session.isRunning
+    }
+}
+
 // MARK: - Test clip
 
 /// One short recording, owned entirely by the task that runs it.
@@ -992,7 +1102,13 @@ nonisolated private enum TestClipRecording {
 
     @concurrent
     static func record(deviceID: String, to outputURL: URL) async -> SetupService.TestClipResult? {
-        guard let device = AVCaptureDevice(uniqueID: deviceID),
+        // Never open a device the arbiter has not handed to setup: the
+        // caller acquires, and a preempted scan must fail, not contend.
+        let claim = SetupCameraHold.shared.currentEpoch()
+        let ownsCamera = await MainActor.run { CameraArbiter.shared.owner == .testClip }
+        guard ownsCamera,
+              SetupCameraHold.shared.isCurrent(claim),
+              let device = AVCaptureDevice(uniqueID: deviceID),
               let input = try? AVCaptureDeviceInput(device: device) else { return nil }
 
         let session = AVCaptureSession()
@@ -1007,12 +1123,29 @@ nonisolated private enum TestClipRecording {
         if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
         session.commitConfiguration()
 
-        session.startRunning()
-        guard session.isRunning else {
+        SetupCameraHold.shared.attach(session, movie: movieOutput)
+        // Preemption can land after the ownership check and before this
+        // attach. Re-read both the claim and the arbiter immediately before
+        // opening the camera, or a stale scan restarts the device.
+        let stillOwns = await MainActor.run {
+            CameraArbiter.shared.owner == .testClip && SetupCameraHold.shared.isCurrent(claim)
+        }
+        guard stillOwns, !Task.isCancelled else {
+            SetupCameraHold.shared.detach(session)
             continuation.finish()
             return nil
         }
-        defer { session.stopRunning() }
+        guard SetupCameraHold.shared.startIfCurrent(claim, session: session) else {
+            if session.isRunning { session.stopRunning() }
+            SetupCameraHold.shared.detach(session)
+            continuation.finish()
+            return nil
+        }
+        defer {
+            if movieOutput.isRecording { movieOutput.stopRecording() }
+            if session.isRunning { session.stopRunning() }
+            SetupCameraHold.shared.detach(session)
+        }
 
         movieOutput.startRecording(to: outputURL, recordingDelegate: delegate)
 

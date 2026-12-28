@@ -313,6 +313,58 @@ extension StyleSheetProvider {
         ], onError: "'none'")
     }
 
+    /// Copies picture-guard events without clearing them. Native acks only
+    /// after the copy is in, so a timed-out read cannot drop a recovery.
+    static func pictureGuardPeekScript(preferredStep: Int) -> String {
+        wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._pgPeek)return 'none';",
+            "s._pg.pref=\(preferredStep);",
+            "return JSON.stringify(s._pgPeek());"
+        ], onError: "'none'")
+    }
+
+    static func pictureGuardAckScript(ids: [Int]) -> String {
+        let list = ids.map(String.init).joined(separator: ",")
+        return wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._pgAck)return 'none';",
+            "return String(s._pgAck([\(list)]));"
+        ], onError: "'none'")
+    }
+
+    /// True when the live layer is already showing the current queue item.
+    static var liveLayerMatchesQueueScript: String {
+        wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._lv||!s._lv.lay)return '0';",
+            "var back=s._lv.facing==='environment';",
+            "var seq=back?(s.bseq||[]):(s.fseq||[]);",
+            "var idx=back?(s.bi||0):(s.fi||0);",
+            "var item=seq[idx];",
+            "if(!item||!item.u)return '0';",
+            "if(s._lv.lay.src!==item.u)return '0';",
+            "return (s._rin&&s._lv.lay.rin===s._rin)?'1':'0';"
+        ], onError: "'0'")
+    }
+
+    /// True when no fade is in flight and a live layer is on screen.
+    static var fadeSettledScript: String {
+        wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._lv||!s._lv.lay)return '0';",
+            "return s._fx?'0':'1';"
+        ], onError: "'0'")
+    }
+
+    /// Event ids from a picture-guard peek, so ack removes those events only.
+    static func pictureGuardEventIDs(from raw: String?) -> [Int] {
+        guard let raw, let data = raw.data(using: .utf8),
+              let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let list = dict["ev"] as? [[String: Any]] else { return [] }
+        return list.compactMap { ($0["n"] as? NSNumber)?.intValue }
+    }
+
     /// Puts the page's own captured hook references back on the prototypes.
     ///
     /// A page script that overwrote a hook is the one drop this can undo

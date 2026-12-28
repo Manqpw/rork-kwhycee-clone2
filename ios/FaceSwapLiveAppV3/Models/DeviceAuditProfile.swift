@@ -419,6 +419,16 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
     var primaryFront: AuditCamera? { cameras.first { $0.label == "Front Camera" } }
     var primaryBack: AuditCamera? { cameras.first { $0.label == "Back Camera" } }
 
+    /// Unpinned `{video:true}` and `facingMode: user` open this camera.
+    var defaultUserCamera: AuditCamera? {
+        cameras.first { $0.label == "Front Ultra Wide Camera" } ?? primaryFront ?? frontCameras.first
+    }
+
+    /// Unpinned `facingMode: environment` opens this camera.
+    var defaultEnvironmentCamera: AuditCamera? {
+        cameras.first { $0.label == "Back Dual Wide Camera" } ?? primaryBack ?? backCameras.first
+    }
+
     /// The default input, for the places that only need one.
     var microphone: AuditMicrophone {
         microphones.min { $0.order < $1.order } ?? AuditMicrophone(
@@ -595,7 +605,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
         let wbCount = cameras.filter(\.supportsWhiteBalance).count
         let subUnityZoom = cameras.filter(\.supportsZoomBelowOne).count
         check("Controls only where measured",
-              torchCount == 1 && wbCount == 3 && subUnityZoom == 1,
+              torchCount == 3 && wbCount == 3 && subUnityZoom == 1,
               "\(torchCount) torch · \(wbCount) white balance · \(subUnityZoom) below 1×")
 
         check("Photo colour vs rotation path",
@@ -911,7 +921,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 nativeMaxOpenMs: 1436,
                 minZoom: 1, maxZoom: 10,
                 whiteBalanceModes: ["manual", "continuous"],
-                hasTorch: false
+                hasTorch: true
             ),
             AuditCamera(
                 order: 3,
@@ -927,7 +937,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 minZoom: 1, maxZoom: 10,
                 // This one published no white-balance control at all.
                 whiteBalanceModes: [],
-                hasTorch: false
+                hasTorch: true
             ),
             AuditCamera(
                 order: 4,
@@ -1001,7 +1011,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 highDynamicRange: true,
                 safeAreaInsetsAreZero: true
             ),
-            hardwareConcurrency: 6,
+            hardwareConcurrency: 4,
             deviceMemory: nil,
             maxTouchPoints: 5,
             glRenderer: "Apple GPU",

@@ -19,6 +19,7 @@ struct DeviceMatchedMediaSections: View {
     /// Version text while it is being typed, so the page is written once on commit.
     @State private var versionDraft: String?
     @State private var versionProblem: String?
+    @State private var harnessPortDraft: String = ""
 
     private var store: MediaBehaviorStore { viewModel.behavior }
 
@@ -136,6 +137,16 @@ struct DeviceMatchedMediaSections: View {
             }
             .padding(.vertical, 9)
         }
+    }
+
+    private func commitHarnessPort() {
+        let raw = harnessPortDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        harnessPortDraft = ""
+        guard let value = Int(raw), (1024...65535).contains(value) else { return }
+        let port = UInt16(value)
+        guard port != store.settings.hostDiagnosticsPort else { return }
+        store.settings.hostDiagnosticsPort = port
+        viewModel.applyBehaviorSettings()
     }
 
     /// Writes the typed version through, then clears the draft. An entry no
@@ -397,6 +408,43 @@ struct DeviceMatchedMediaSections: View {
                     .tint(MediaTheme.accent)
             }
             .disabled(!settings.wrappedValue.diagnosticsRecording)
+
+            MediaRow(
+                title: "Linux host harness (experimental)",
+                detail: "Enables WKWebView CDP inspection, unified-log telemetry (filter subsystem app.rork.kwhyceelive), JSONL ring, Documents/kestrel-host files, and HTTP on port \(settings.wrappedValue.hostDiagnosticsPort). Isolated client-world probe only — the page never sees it. Pair with pymobiledevice3 on a tethered PC."
+            ) {
+                Toggle("", isOn: settings.hostLinuxHarnessEnabled)
+                    .labelsHidden()
+                    .tint(MediaTheme.accent)
+            }
+
+            if store.settings.hostLinuxHarnessEnabled {
+                MediaRow(
+                    title: "Harness HTTP port",
+                    detail: "USB: pymobiledevice3 usbmux forward \(store.settings.hostDiagnosticsPort) \(store.settings.hostDiagnosticsPort) then curl http://127.0.0.1:\(store.settings.hostDiagnosticsPort)/v1/status"
+                ) {
+                    HStack(spacing: 8) {
+                        TextField(
+                            "8765",
+                            text: Binding(
+                                get: {
+                                    harnessPortDraft.isEmpty
+                                        ? "\(store.settings.hostDiagnosticsPort)"
+                                        : harnessPortDraft
+                                },
+                                set: { harnessPortDraft = $0 }
+                            )
+                        )
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 72)
+                        .onSubmit { commitHarnessPort() }
+                        .onDisappear { commitHarnessPort() }
+                        Button("Set") { commitHarnessPort() }
+                            .font(.caption.weight(.semibold))
+                    }
+                }
+            }
 
             MediaRow(
                 title: "Constraint log & site history",

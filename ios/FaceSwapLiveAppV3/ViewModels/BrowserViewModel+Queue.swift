@@ -53,7 +53,10 @@ extension BrowserViewModel {
                     self.frontQueueIndex = Int(parts[1]) ?? self.frontQueueIndex
                     self.backQueueIndex = Int(parts[2]) ?? self.backQueueIndex
                 }
-                // Only the live camera's queue moved, so flash only that one.
+                // The fade replaces the layer after this callback. Reattach the
+                // bridge only once the incoming layer is the live one.
+                await self.waitForFadeSettled()
+                self.mediaGeneration += 1
                 self.markMediaFading()
             }
         }
@@ -93,8 +96,9 @@ extension BrowserViewModel {
                 guard let self else { return }
                 switch (result as? String) ?? "idle" {
                 case "live":
-                    // The page keeps its own queue pointer, so read the frame
-                    // back in case the rebuild changed what is being drawn into.
+                    // `live` means the rebuild started. The new layer lands
+                    // later, and the living-still bridge must attach after that.
+                    await self.waitForLiveLayerMatch()
                     self.mediaGeneration += 1
                     self.markReinjected("Feed re-sent")
                 case "cleared":
@@ -206,6 +210,56 @@ extension BrowserViewModel {
             .mediaSwapped,
             "\(facing == .back ? "Back" : "Front") · slots swapped"
         )
-        syncMediaToPage()
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.updateUserScripts()
+            await self.syncMediaToPageAndWait()
+            if self.isLiveStreamActive {
+                self.forceReinject()
+            } else {
+                self.mediaGeneration += 1
+            }
+        }
+    }
+
+    /// Waits until the live layer is showing the current queue item, or gives up
+    /// after about a second so a stuck load cannot pin the bridge forever.
+    func waitForLiveLayerMatch() async {
+        for _ in 0..<20 {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let webView else { return }
+            let evaluated = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.liveLayerMatchesQueueScript
+            )
+            if case .success(let text) = evaluated, text == "1" || text == "true" {
+                return
+            }
+        }
+    }
+
+    func waitForFadeSettled() async {
+        for _ in 0..<40 {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let webView else { return }
+            let evaluated = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.fadeSettledScript
+            )
+            if case .success(let text) = evaluated, text == "1" || text == "true" {
+                return
+            }
+        }
+    }
+
+    func syncMediaToPageAndWait() async {
+        guard let webView else { return }
+        let js: String
+        if !isMediaActive || !hasSource {
+            js = "(function(){var s=\(StyleSheetProvider.fslStateAccessorJS);if(s){s.a=false;}})()"
+        } else {
+            js = buildStateJS()
+        }
+        _ = await SafeScriptBridge.evaluateJSON(webView, script: js)
     }
 }

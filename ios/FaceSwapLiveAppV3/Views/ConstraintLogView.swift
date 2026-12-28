@@ -36,7 +36,7 @@ struct ConstraintLogView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             Group {
                 if filteredEntries.isEmpty {
                     ContentUnavailableView {
@@ -185,7 +185,7 @@ struct ConstraintLogView: View {
             Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(isCopied ? .green : .secondary)
-                .frame(width: 28, height: 28)
+                .frame(width: 44, height: 44)
                 .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 7))
         }
         .buttonStyle(.plain)

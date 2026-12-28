@@ -181,7 +181,7 @@ private struct DownloadRow: View {
                 Button(action: onShare) {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 14))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
@@ -191,7 +191,7 @@ private struct DownloadRow: View {
                     Image(systemName: "trash")
                         .font(.system(size: 14))
                         .foregroundStyle(.red)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
@@ -208,7 +208,7 @@ private struct DownloadRow: View {
                     Image(systemName: "trash")
                         .font(.system(size: 14))
                         .foregroundStyle(.red)
-                        .frame(width: 34, height: 34)
+                        .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)

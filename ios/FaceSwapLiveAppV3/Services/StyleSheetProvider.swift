@@ -95,7 +95,7 @@ nonisolated enum StyleSheetProvider {
 
     // Capture the native message handlers privately before any page script can
     // inspect `window.webkit`, then remove the bridge from the window surface.
-    var _mhPrompt=null,_mhStatus=null;
+    var _mhPrompt=null,_mhStatus=null,_mhFrame=null;
     var _OrigRTCPC=(typeof RTCPeerConnection!=='undefined')?RTCPeerConnection:null;
     var _OrigAudioCtx=(typeof window.AudioContext!=='undefined')?window.AudioContext:((typeof window.webkitAudioContext!=='undefined')?window.webkitAudioContext:null);
     try{
@@ -104,13 +104,18 @@ nonisolated enum StyleSheetProvider {
         if(_mhs){
             if(_mhs.fslPrompt)_mhPrompt=_mhs.fslPrompt;
             if(_mhs.fslStatus)_mhStatus=_mhs.fslStatus;
+            if(_mhs.kestrelFrame)_mhFrame=_mhs.kestrelFrame;
             try{delete _mhs.fslPrompt;}catch(e1){}
             try{delete _mhs.fslStatus;}catch(e2){}
+            try{delete _mhs.kestrelFrame;}catch(e4){}
         }
         try{delete window.webkit;}catch(e3){}
     }catch(e){}
 
     var _s=Object.create(null);
+    _s._kf=_mhFrame;
+    _s._doc=String(Math.random()).slice(2)+String(Date.now());
+    try{postStatus({native:true,hello:true,doc:_s._doc});}catch(eDoc){}
     _s.a=false;
     _s.ra=true;
     _s.is=null;
@@ -659,8 +664,9 @@ nonisolated enum StyleSheetProvider {
             var _rv=constraints&&constraints.video;
             var _rd=(_rv&&typeof _rv==='object')?extractDeviceId(_rv):null;
             s._route={
-                path:(s.a&&hasAnyMedia(s))?(constraints&&constraints.video?'served':'native-audio'):((s.arm&&constraints&&constraints.video)?'held':'native'),
+                path:(s.a&&hasAnyMedia(s))?(constraints&&constraints.video?(s._lv&&s._lv.lay&&s._lv.lay.live?'injected':'served'):'native-audio'):((s.arm&&constraints&&constraints.video)?'held':'native'),
                 a:!!s.a,arm:!!s.arm,media:hasAnyMedia(s),pr:!!s.pr,
+                owned: (typeof _pgOwn!=='undefined'&&_pgOwn)?_pgOwn.length:0,
                 did:_rd,knownId:_rd?knownDeviceId(_rd):null,
                 fid:(s.fp&&s.fp.deviceId)||null,bid:(s.bp&&s.bp.deviceId)||null
             };
@@ -695,12 +701,22 @@ nonisolated enum StyleSheetProvider {
                             rej(new DOMException('Could not start video source','NotReadableError'));
                         }
                     };
-                    to=setTimeout(function(){
+                    var waits=0;
+                    var expire=function(){
                         if(done)return;
+                        var st=gs();
+                        // Media is still turning on. Wait a bounded extra span,
+                        // then fail instead of hanging the camera promise.
+                        if(st&&st.arm&&waits<3){
+                            waits++;
+                            to=setTimeout(expire,1500);
+                            return;
+                        }
                         done=true;
                         try{navigator.mediaDevices.removeEventListener('devicechange',on);}catch(e){}
                         rej(new DOMException('Could not start video source','NotReadableError'));
-                    },1500);
+                    };
+                    to=setTimeout(expire,1500);
                     try{
                         navigator.mediaDevices.addEventListener('devicechange',on);
                     }catch(e){
@@ -714,7 +730,7 @@ nonisolated enum StyleSheetProvider {
                     on();
                 });
             }
-            return origGUM.call(self,constraints);
+            return watchNativeCamera(origGUM.call(self,constraints), constraints);
         }
         if(!constraints)return origGUM.call(self,constraints);
         var vidC=constraints.video;
@@ -726,6 +742,7 @@ nonisolated enum StyleSheetProvider {
         var backId=bp.deviceId||expandId('f1b5e02c','device');
         var isVCam=false;
         var requestedFacing=null;
+        var facingExplicit=false;
 
         if(typeof vidC==='object'){
             var reqDid=extractDeviceId(vidC);
@@ -737,7 +754,10 @@ nonisolated enum StyleSheetProvider {
             }
             if(!requestedFacing){
                 var facing=extractFacing(vidC);
-                if(facing)requestedFacing=facing;
+                if(facing){
+                    requestedFacing=facing;
+                    facingExplicit=true;
+                }
             }
         }
 
@@ -770,7 +790,10 @@ nonisolated enum StyleSheetProvider {
                     // A 1920×1080 user-facing ask with no pinned id lands on
                     // the Front Ultra Wide entry — its own label travels with
                     // it, never a hardcoded name.
-                    if((!chosen||(chosen.nat&&chosen.nat[0]<1920)||s.uwAuto)&&facing==='user'&&!pinned&&wantsUltraWide(vidC)){
+                    // The full-HD heuristic is only a fallback when the audit
+                    // list is missing. With the list present, auditCamFor
+                    // already chose the baseline camera.
+                    if(!chosen&&facing==='user'&&!pinned&&wantsUltraWide(vidC)){
                         var uw=auditCamByLabel('Front Ultra Wide Camera');
                         if(uw)chosen=uw;
                     }
@@ -867,21 +890,41 @@ nonisolated enum StyleSheetProvider {
             // Every camera request goes through the app first, so the site
             // always gets the normal Allow / Don't Allow question.
 
-            return askNative('live',{
-                facing:requestedFacing,
-                width:reqNum(vidC&&vidC.width),
-                height:reqNum(vidC&&vidC.height),
-                pinned:hardPinnedSize(vidC),
-                frameRate:reqNum(vidC&&vidC.frameRate),
-                audio:!!constraints.audio
-            }).then(function(d){
-                if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
-                var f=(d&&d.facing)?d.facing:requestedFacing;
-                if(d&&typeof d.slot==='number'){
-                    if(f==='environment')s.bi=d.slot; else s.fi=d.slot;
+            var openFacing=requestedFacing;
+            s._openTicket=(s._openTicket||0)+1;
+            var ticket=s._openTicket;
+            var startOpen=function(){
+                if(ticket!==gs()._openTicket){
+                    return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
                 }
-                return serve(f);
-            });
+                return askNative('live',{
+                    facing:openFacing,
+                    facingExplicit:facingExplicit,
+                    width:reqNum(vidC&&vidC.width),
+                    height:reqNum(vidC&&vidC.height),
+                    pinned:hardPinnedSize(vidC),
+                    frameRate:reqNum(vidC&&vidC.frameRate),
+                    audio:!!constraints.audio
+                }).then(function(d){
+                    if(d&&d.cancel)return Promise.reject(new DOMException('Permission denied','NotAllowedError'));
+                    // A newer request may have arrived while the prompt was up.
+                    // An approved open still finishes; the newer one waits its turn.
+                    if(ticket!==gs()._openTicket&&!(d&&d.facing)){
+                        return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
+                    }
+                    var f=(d&&d.facing)?d.facing:openFacing;
+                    if(d&&typeof d.slot==='number'){
+                        if(f==='environment')s.bi=d.slot; else s.fi=d.slot;
+                    }
+                    return serve(f);
+                });
+            };
+            // One virtual open at a time. A newer request waits for the one
+            // in flight, then opens with its own camera and size.
+            var prior=s._openChain||Promise.resolve();
+            var queued=prior.then(startOpen,startOpen);
+            s._openChain=queued.then(function(){},function(){});
+            return queued;
         }
     },'getUserMedia');
     // ---- Per-feed answers, held where a real feed holds them ---------------
@@ -1467,6 +1510,119 @@ nonisolated enum StyleSheetProvider {
         }catch(e){}
     })();
 
+    // Native camera, media off: the page gets the real stream, and the app
+    // has to hear when that stream starts and when its tracks end. The
+    // injected status ping is not sent on this path.
+    // Media-off tracks keep stop/clone on the prototype, the way Safari
+    // exposes them. Own properties on the track object are a tell.
+    var _nativeWatch=typeof WeakMap==='function'?new WeakMap():null;
+    var _nativeProtoArmed=false;
+    function armNativeTrackProto(){
+        if(_nativeProtoArmed||typeof MediaStreamTrack==='undefined')return;
+        _nativeProtoArmed=true;
+        var proto=MediaStreamTrack.prototype;
+        var origStop=proto.stop;
+        var origClone=proto.clone;
+        if(typeof origStop==='function'){
+            proto.stop=maskNative(function stop(){
+                var result=origStop.apply(this,arguments);
+                try{
+                    var watched=_nativeWatch&&_nativeWatch.get(this);
+                    if(watched)watched.finish();
+                }catch(eStop){}
+                return result;
+            },'stop');
+        }
+        if(typeof origClone==='function'){
+            proto.clone=maskNative(function clone(){
+                var cloned=origClone.apply(this,arguments);
+                try{
+                    var watched=_nativeWatch&&_nativeWatch.get(this);
+                    if(watched&&cloned)watched.watch(cloned);
+                }catch(eClone){}
+                return cloned;
+            },'clone');
+        }
+        // MediaStream.clone copies tracks inside the engine and does not call
+        // MediaStreamTrack.prototype.clone. Watch those copies too.
+        if(typeof MediaStream!=='undefined'&&MediaStream.prototype&&typeof MediaStream.prototype.clone==='function'){
+            var origStreamClone=MediaStream.prototype.clone;
+            MediaStream.prototype.clone=maskNative(function clone(){
+                var cloned=origStreamClone.apply(this,arguments);
+                try{
+                    var sources=this.getVideoTracks?this.getVideoTracks():[];
+                    var copies=cloned&&cloned.getVideoTracks?cloned.getVideoTracks():[];
+                    for(var i=0;i<copies.length;i++){
+                        var watched=null;
+                        for(var j=0;j<sources.length;j++){
+                            watched=_nativeWatch&&_nativeWatch.get(sources[j]);
+                            if(watched)break;
+                        }
+                        if(watched)watched.watch(copies[i]);
+                    }
+                }catch(eStream){}
+                return cloned;
+            },'clone');
+        }
+    }
+
+    // Install the stop/clone wrappers before a page script can copy the
+    // original methods. Arming only after the stream starts is too late.
+    try{armNativeTrackProto();}catch(eArm){}
+
+    function watchNativeCamera(pending, constraints){
+        if(!constraints||!constraints.video||!pending||typeof pending.then!=='function')return pending;
+        return pending.then(function(stream){
+            try{
+                var tracks=stream.getVideoTracks();
+                if(tracks.length){
+                    postStatus({native:true,active:true,doc:(gs()&&gs()._doc)||''});
+                    var left=tracks.length;
+                    var done=false;
+                    var finish=function(){
+                        if(done)return;
+                        left--;
+                        if(left<=0){
+                            done=true;
+                            postStatus({native:true,active:false,doc:(gs()&&gs()._doc)||''});
+                        }
+                    };
+                    var watch=function(track){
+                        var ended=false;
+                        var finishTrack=function(){
+                            if(ended)return;
+                            ended=true;
+                            finish();
+                        };
+                        track.addEventListener('ended', finishTrack);
+                        // WebKit does not reliably fire `ended` for stop(),
+                        // and stop() is how sites release the camera. A stop
+                        // that also fires `ended` must count only once.
+                        armNativeTrackProto();
+                        if(_nativeWatch){
+                            _nativeWatch.set(track,{
+                                finish:finishTrack,
+                                watch:function(cloned){
+                                    left++;
+                                    watch(cloned);
+                                    if(cloned&&cloned.readyState==='ended'){
+                                        var again=_nativeWatch&&_nativeWatch.get(cloned);
+                                        if(again)again.finish();
+                                    }
+                                }
+                            });
+                        }
+                    };
+                    tracks.forEach(watch);
+                }
+            }catch(e){}
+            return stream;
+        }, function(error){
+            postStatus({native:true,active:false,failed:true,doc:(gs()&&gs()._doc)||''});
+            throw error;
+        });
+    }
+
     function reportStatus(facing,active,audio){
         try{
             var s=gs();
@@ -1585,9 +1741,10 @@ nonisolated enum StyleSheetProvider {
     var AR_BASE=640;
     var AR_FALLBACK=1.3333;
 
-    // The camera a request lands on. A pinned id wins; otherwise a bare facing
-    // request lands on the plain "Back Camera"/"Front Camera" entry, which is
-    // the one the readings recorded for an unpinned ask.
+    // The camera a request lands on. A pinned id wins. An unpinned user ask,
+    // including `{video:true}`, lands on Front Ultra Wide. An unpinned
+    // environment ask lands on Back Dual Wide. The plain labels are only the
+    // fallback when those baseline defaults are missing from the audit list.
     function auditCamFor(facing,devId){
         var s=gs();
         var list=s.auditList;
@@ -1598,6 +1755,8 @@ nonisolated enum StyleSheetProvider {
         }
         if(!facing)return null;
         var want=(facing==='environment')?'environment':'user';
+        var preferred=(want==='environment')?'Back Dual Wide Camera':'Front Ultra Wide Camera';
+        for(i=0;i<list.length;i++){if(list[i].label===preferred)return list[i];}
         var plain=(want==='environment')?'Back Camera':'Front Camera';
         for(i=0;i<list.length;i++){if(list[i].label===plain)return list[i];}
         for(i=0;i<list.length;i++){if(list[i].facing===want)return list[i];}
@@ -1676,7 +1835,23 @@ nonisolated enum StyleSheetProvider {
         else if(w>0){outW=Math.round(w);outH=Math.floor(outW/AR_FALLBACK);}
         else if(h>0){outH=Math.round(h);outW=Math.floor(outH*AR_FALLBACK);}
         else if(ar>0){outW=AR_BASE;outH=Math.floor(AR_BASE/ar);}
-        else{outW=defW;outH=defH;}
+        else{
+            // No size in the request. `{video:true}`, a pinned id, and an
+            // environment ask answer 640×480. Only a user facingMode ask
+            // answers the tall 480×640 frame.
+            var askedUser=false;
+            if(vidC&&typeof vidC==='object'){
+                var fm=vidC.facingMode;
+                if(fm==='user')askedUser=true;
+                else if(fm&&typeof fm==='object'){
+                    if(fm.exact==='user'||fm.ideal==='user')askedUser=true;
+                    if(Array.isArray(fm.exact)&&fm.exact[0]==='user')askedUser=true;
+                }
+            }
+            if(askedUser&&(!cam||cam.facing!=='environment')){outW=480;outH=640;}
+            else{outW=640;outH=480;}
+            if(!(outW>0)){outW=defW;outH=defH;}
+        }
         if(minW!==null&&outW<minW)outW=Math.round(minW);
         if(minH!==null&&outH<minH)outH=Math.round(minH);
 
@@ -1685,13 +1860,6 @@ nonisolated enum StyleSheetProvider {
         if(natW>0&&natH>0&&(outW>natW||outH>natH)){outW=natW;outH=natH;sub=true;}
         if(!(outW>0))outW=natW||1280;
         if(!(outH>0))outH=natH||720;
-
-        // Held upright, a LOOSE ask is delivered turned — settings and
-        // picture together, exactly as the engine does with a frame it is
-        // free to shape. An ask pinned with a hard constraint is answered
-        // verbatim: the engine delivers what was demanded, it does not
-        // reshape it.
-        if(!hardPinnedSize(vidC)&&outW>outH&&interfaceIsPortrait()){var t=outW;outW=outH;outH=t;}
 
         if(fr>0){
             var bd=-1;
@@ -2591,14 +2759,17 @@ nonisolated enum StyleSheetProvider {
             s[ck].height=h;
             s[xk]=s[ck].getContext('2d');
             tuneContext(s[xk]);
-            s[xk].fillStyle='#000';
-            s[xk].fillRect(0,0,w,h);
         } else if(s[ck].width!==w||s[ck].height!==h){
+            // Keep the frame that is already on screen. Resizing clears the
+            // canvas, so the previous pixels are copied back until the new
+            // layer paints.
+            var prev=document.createElement('canvas');
+            prev.width=s[ck].width;prev.height=s[ck].height;
+            try{prev.getContext('2d').drawImage(s[ck],0,0);}catch(ePrev){}
             s[ck].width=w;
             s[ck].height=h;
             tuneContext(s[xk]);
-            s[xk].fillStyle='#000';
-            s[xk].fillRect(0,0,w,h);
+            try{s[xk].drawImage(prev,0,0,w,h);}catch(eBlit){}
         }
         s._c=s[ck];
         s._x=s[xk];
@@ -2776,6 +2947,7 @@ nonisolated enum StyleSheetProvider {
                     out.groupId=grpId;
                     out.height=h;
                     out.powerEfficient=false;
+                    if(isEnv||(cam&&cam.torch))out.torch=false;
                     if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode=(cam&&cam.wb&&cam.wb.length)?cam.wb[0]:'continuous';
                     out.width=w;
                     out.zoom=isEnv?(s.lzb||1):(s.lzf||1);
@@ -2785,13 +2957,12 @@ nonisolated enum StyleSheetProvider {
                     var out={};
                     out.width={min:p.minWidth||1,max:p.maxWidth||w};
                     out.height={min:p.minHeight||1,max:p.maxHeight||h};
-                    out.aspectRatio={min:0.000277,max:ar>1?ar+1:1920};
+                    out.aspectRatio={min:0.000277,max:4032};
                     out.frameRate={min:p.minFrameRate||1,max:p.maxFrameRate||fps};
                     out.facingMode=p.capFacingModes||[fm];
                     out.backgroundBlur=[false];
                     out.powerEfficient=[false];
                     if(!cam||!cam.wb||cam.wb.length)out.whiteBalanceMode=(cam&&cam.wb&&cam.wb.length)?cam.wb:['continuous','manual','single-shot'];
-                    out.resizeMode=p.capResizeModes||['none','crop-and-scale'];
                     // This camera's own ceiling and controls, not a shared one:
                     // only the multi-lens back camera goes below 1x, only it has
                     // a torch.
@@ -3430,6 +3601,10 @@ nonisolated enum StyleSheetProvider {
             lay.vid=null;
         }
         if(lay.blob){try{URL.revokeObjectURL(lay.blob);}catch(e2){}lay.blob=null;}
+        lay.bridge=0;
+        lay.bridgeBusy=0;
+        if(lay.bridgeTimer){clearTimeout(lay.bridgeTimer);lay.bridgeTimer=null;}
+        if(lay.bridgeURL){try{URL.revokeObjectURL(lay.bridgeURL);}catch(e3){}lay.bridgeURL=null;}
         lay.img=null;
         lay.rig=null;
     }
@@ -3996,7 +4171,12 @@ nonisolated enum StyleSheetProvider {
 
         var idx=-1;
         var cur=lv.lay;
-        if(cur){
+        var pointer=isBack?(s.bi||0):(s.fi||0);
+        // A slot swap leaves the old address in the queue at the other index.
+        // The current pointer is the item that should be showing.
+        if(cur&&pointer>=0&&pointer<seq.length&&seq[pointer]&&seq[pointer].u&&cur.src!==seq[pointer].u){
+            idx=pointer;
+        } else if(cur){
             for(var i=0;i<seq.length;i++){if(seq[i]&&seq[i].u===cur.src){idx=i;break;}}
             // Media the app has replaced carries a new address, so the slot the
             // layer was built for is what still identifies it.
@@ -4018,14 +4198,20 @@ nonisolated enum StyleSheetProvider {
         var mark=s._rin;
         // Built off to the side, exactly as a handover is, so a slow item can
         // never stall the feed that is running.
-        loadLayer(item,lv.cnv.width,lv.cnv.height,isBack).then(function(nl){
+        var rw=(s._req&&s._req.w>0)?s._req.w:lv.cnv.width;
+        var rh=(s._req&&s._req.h>0)?s._req.h:lv.cnv.height;
+        if(lv.cnv.width!==rw||lv.cnv.height!==rh){
+            try{resizeLive(rw,rh);}catch(eSize){}
+        }
+        loadLayer(item,rw,rh,isBack).then(function(nl){
             var st=gs();
             // A newer press, a switch-off, a reload or a handover started since
             // all win over this rebuild.
             if(!st||!st.a||st._lv!==lv||st._rin!==mark||st._fx){disposeLayer(nl);return;}
             var old=lv.lay;
-            keepMoving(nl,lv.cnv.width,lv.cnv.height);
-            paintLayer(nl,lv.ctx,lv.cnv.width,lv.cnv.height,{clear:true,alpha:1});
+            keepMoving(nl,rw,rh);
+            paintLayer(nl,lv.ctx,rw,rh,{clear:false,alpha:1});
+            nl.rin=mark;
             lv.lay=nl;
             // The feed is looking at something new now, so it meters again.
             if(nl.rig)nl.rig.reAt=nowMs()-nl.rig.t0;
@@ -4187,6 +4373,8 @@ nonisolated enum StyleSheetProvider {
 
     function pgLog(ev){
         var pg=gs()._pg;
+        pg.seq=(pg.seq||0)+1;
+        ev.n=pg.seq;
         pg.ev.push(ev);
         if(pg.ev.length>20)pg.ev.shift();
     }
@@ -4253,10 +4441,27 @@ nonisolated enum StyleSheetProvider {
         try{_pgIv=setInterval(function(){try{pgTick();}catch(e){}},PG_TICK);}catch(e){}
     }
 
-    _s._pgRead=function(){
+    _s._pgPeek=function(){
         var pg=_s._pg;
-        var out={ev:pg.ev.slice(),ex:pg.ex,busy:pg.busy};
-        pg.ev=[];
+        return {ev:pg.ev.slice(),ex:pg.ex,busy:pg.busy};
+    };
+    _s._pgAck=function(ids){
+        if(!_s._pg||!_s._pg.ev||!ids||!ids.length)return 1;
+        var keep=[];
+        for(var i=0;i<_s._pg.ev.length;i++){
+            var ev=_s._pg.ev[i];
+            var drop=false;
+            for(var j=0;j<ids.length;j++){if(ev&&ev.n===ids[j]){drop=true;break;}}
+            if(!drop)keep.push(ev);
+        }
+        _s._pg.ev=keep;
+        return 1;
+    };
+    _s._pgRead=function(){
+        var out=_s._pgPeek();
+        var ids=[];
+        for(var i=0;i<out.ev.length;i++){if(out.ev[i]&&out.ev[i].n)ids.push(out.ev[i].n);}
+        _s._pgAck(ids);
         return out;
     };
 
@@ -4333,14 +4538,18 @@ nonisolated enum StyleSheetProvider {
             if(s._fx.inc&&s._fx.inc!==lv.lay)disposeLayer(s._fx.inc);
             s._fx=null;s._fxc=null;
         }
+        var held=document.createElement('canvas');
+        held.width=lv.cnv.width;held.height=lv.cnv.height;
+        try{held.getContext('2d').drawImage(lv.cnv,0,0);}catch(eHold){}
         lv.cnv.width=w;lv.cnv.height=h;
         // A resize resets the context, so the filter is set again.
         tuneContext(lv.ctx);
+        try{lv.ctx.drawImage(held,0,0,w,h);}catch(eHold2){}
         var lay=lv.lay;
         if(lay){
             lay.cw=0;lay.ch=0;
             keepMoving(lay,w,h);
-            paintLayer(lay,lv.ctx,w,h,{clear:true,alpha:1});
+            paintLayer(lay,lv.ctx,w,h,{clear:false,alpha:1});
             if(lay.rig)lay.rig.reAt=nowMs()-lay.rig.t0;
         }
         try{refitLive();}catch(e){}
@@ -4361,7 +4570,21 @@ nonisolated enum StyleSheetProvider {
             s._lastOpen=null;
             reportQueue();
         }
+        s._openGen=(s._openGen||0)+1;
+        var openGen=s._openGen;
+        // Leave the previous canvas painted until the new layer is ready.
+        // cleanup still runs before the new stream is built, but the canvas
+        // pixels are copied forward by initCanvas.
+        var heldFrame=null;
+        try{
+            if(s._c){
+                heldFrame=document.createElement('canvas');
+                heldFrame.width=s._c.width;heldFrame.height=s._c.height;
+                heldFrame.getContext('2d').drawImage(s._c,0,0);
+            }
+        }catch(eHold){heldFrame=null;}
         cleanup();
+        if(heldFrame)s._heldFrame=heldFrame;
         var prevIdx=isBack?(s.bi||0):(s.fi||0);
         var itemSide=isBack;
         var item=currentSeqItem(isBack);
@@ -4379,6 +4602,10 @@ nonisolated enum StyleSheetProvider {
         else if(vidSrc)p=videoStream(requestedFacing,item,vidSrc);
         else return Promise.reject(new DOMException('Could not start video source','NotFoundError'));
         return p.then(function(st){
+            if(openGen!==s._openGen){
+                try{st.getTracks().forEach(function(t){t.stop();});}catch(eStop){}
+                return Promise.reject(new DOMException('Could not start video source','AbortError'));
+            }
             var servedIdx=itemSide?(s.bi||0):(s.fi||0);
             if(item&&typeof item.i==='number')servedIdx=item.i;
             reportServed(itemSide,servedIdx);
@@ -5089,23 +5316,80 @@ nonisolated enum StyleSheetProvider {
     }
 
     static var constraintLogReadScript: String {
+        constraintLogDrainScript
+    }
+
+    /// Copies finished rows without dropping them. A timed-out native read
+    /// must not lose the page log; drain runs only after the copy is in.
+    static var constraintLogPeekScript: String {
+        constraintLogScript(drain: false)
+    }
+
+    static var constraintLogDrainScript: String {
+        constraintLogScript(drain: true)
+    }
+
+    /// Drops only the rows already copied into the app, and only while they
+    /// still match the peeked result. A row that finishes between peek and
+    /// drain stays for the next harvest.
+    static func constraintLogDrainScript(rows: [(timestamp: Double, result: String, done: Bool, stalled: Bool)]) -> String {
+        let encoded = rows.map { row in
+            let result = row.result
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "'", with: "\\'")
+                .replacingOccurrences(of: "\n", with: "\\n")
+            return "{t:\(row.timestamp),r:'\(result)',d:\(row.done ? "true" : "false"),s:\(row.stalled ? "true" : "false")}"
+        }.joined(separator: ",")
+        return """
+        (function(){
+        var s=\(fslStateAccessorJS);
+        if(!s||!s._constraintLog)return '[]';
+        var rows=[\(encoded)];
+        var keep=[];
+        for(var i=0;i<s._constraintLog.length;i++){
+            var e=s._constraintLog[i];
+            var drop=false;
+            for(var j=0;j<rows.length;j++){
+                if(e.timestamp!==rows[j].t)continue;
+                if(rows[j].s&&!e.done){drop=true;break;}
+                if((e.result||'')===rows[j].r&&!!e.done===rows[j].d){drop=true;break;}
+            }
+            if(!drop)keep.push(e);
+        }
+        s._constraintLog=keep;
+        return JSON.stringify(keep.length);
+        })();
+        """
+    }
+
+    private static func constraintLogScript(drain: Bool) -> String {
+        let drainJS = drain ? "s._constraintLog=keep;" : ""
         return """
         (function(){
         var s=\(StyleSheetProvider.fslStateAccessorJS);
         if(!s||!s._constraintLog)return '[]';
-        // Hand back finished entries and drop them; pending ones stay until
-        // they resolve, or are reported once as stalled after the prompt
-        // timeout window has elapsed.
+        // Hand back finished entries. Drain drops them only after native has
+        // the copy. Pending ones stay until they resolve, or are reported
+        // once as stalled after the prompt timeout window has elapsed.
         var stallMs=(((s&&s.prsec)||20)*1000)+3000;
         if(stallMs<15000)stallMs=15000;
         var now=Date.now(),out=[],keep=[];
         for(var i=0;i<s._constraintLog.length;i++){
             var e=s._constraintLog[i];
             if(e.done){out.push(e);}
-            else if(now-e.timestamp>stallMs){e.result='stalled: no answer after '+(now-e.timestamp)+'ms';e.wasSuccessful=false;e.done=true;out.push(e);}
+            else if(now-e.timestamp>stallMs){
+                var stalled={};
+                for(var k in e){stalled[k]=e[k];}
+                stalled.result='stalled: no answer after '+(now-e.timestamp)+'ms';
+                stalled.wasSuccessful=false;
+                stalled.done=true;
+                out.push(stalled);
+                if(\(drain ? "true" : "false")){e.result=stalled.result;e.wasSuccessful=false;e.done=true;}
+                else keep.push(e);
+            }
             else keep.push(e);
         }
-        s._constraintLog=keep;
+        \(drainJS)
         return JSON.stringify(out);
         })();
         """

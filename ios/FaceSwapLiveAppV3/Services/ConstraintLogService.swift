@@ -20,7 +20,16 @@ final class ConstraintLogService {
     }
 
     func addEntries(_ newEntries: [ConstraintLogEntry]) {
-        entries.insert(contentsOf: newEntries, at: 0)
+        let fresh = newEntries.filter { incoming in
+            !entries.contains {
+                $0.timestamp == incoming.timestamp
+                    && $0.siteURL == incoming.siteURL
+                    && $0.requestedConstraints == incoming.requestedConstraints
+                    && $0.negotiatedResult == incoming.negotiatedResult
+            }
+        }
+        guard !fresh.isEmpty else { return }
+        entries.insert(contentsOf: fresh, at: 0)
         if entries.count > 200 {
             entries = Array(entries.prefix(200))
         }

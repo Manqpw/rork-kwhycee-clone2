@@ -34,6 +34,15 @@ final class PreviewViewModel {
     private let captureService: CaptureService
     private var frameTask: Task<Void, Never>?
     private var sessionTask: Task<Void, Never>?
+    /// The last cancelled session task. A later start waits for it so a
+    /// cancelled `startRunning` cannot overlap the next session.
+    private var retiringTask: Task<Void, Never>?
+    /// Bumped on every halt so a start that finishes after preemption cannot
+    /// bring the camera back up or publish `.running`.
+    private var captureEpoch = 0
+    /// True while the Preview screen wants the camera. Preemption halts the
+    /// session but leaves this set, so the free handler can start again.
+    private var wantsCapture = false
     private var sourceTask: Task<Void, Never>?
     private var flashTask: Task<Void, Never>?
 
@@ -47,11 +56,37 @@ final class PreviewViewModel {
         self.pipeline = pipeline
         self.frames = stream
         self.captureService = CaptureService(pipeline: pipeline)
+        CameraArbiter.shared.registerStop(.preview) { [weak self] in
+            // Preemption must stop the session before the arbiter hands the
+            // camera on. An async stop would advertise a free device while
+            // AVCaptureSession was still running.
+            self?.haltCaptureNow()
+        }
+        CameraArbiter.shared.registerFree { [weak self] in
+            guard let self, self.wantsCapture else { return }
+            // Only an idle preview was stopped by preemption. A failed,
+            // denied, or missing camera must stay on its error screen.
+            if self.availability == .idle {
+                self.startCapture()
+                return
+            }
+            // A temporary arbiter refusal is not a dead camera. Retry once
+            // the other owner releases the device.
+            if case .failed(let reason) = self.availability,
+               reason.contains("Another camera session") {
+                self.startCapture()
+            }
+        }
     }
 
     var isCameraRunning: Bool { availability == .running }
 
     func startCapture() {
+        // A second start while one is already coming up would queue behind
+        // the first. If the first then fails and releases the arbiter, the
+        // queued start would open the camera with no claim.
+        if availability == .starting || availability == .running { return }
+        wantsCapture = true
         if frameTask == nil {
             frameTask = Task { [weak self, frames] in
                 for await frame in frames {
@@ -61,35 +96,45 @@ final class PreviewViewModel {
             }
         }
         availability = .starting
+        guard CameraArbiter.shared.acquire(.preview) else {
+            availability = .failed("Another camera session is using the device.")
+            return
+        }
         runSession { service in await service.start() }
     }
 
     func stopCapture() {
-        // Cancel whatever is in flight, then stop strictly after it, so a
-        // start that was half-way through cannot leave the camera running.
-        sessionTask?.cancel()
-        let previous = sessionTask
-        sessionTask = Task { [captureService] in
-            _ = await previous?.value
-            await captureService.stop()
-        }
-        availability = .idle
-        previewFrame = nil
+        wantsCapture = false
+        haltCaptureNow()
     }
 
     /// Stops the camera and waits until the session is down, so face tracking
     /// can take it back without the two sessions colliding.
     func stopCaptureAndWait() async {
+        wantsCapture = false
+        haltCaptureNow()
+    }
+
+    /// Cancels an in-flight start, stops the session on the capture queue, and
+    /// only then releases the arbiter. Safe to call from a preemption handler.
+    private func haltCaptureNow() {
+        captureEpoch += 1
         sessionTask?.cancel()
-        let previous = sessionTask
+        retiringTask = sessionTask
         sessionTask = nil
-        _ = await previous?.value
-        await captureService.stop()
+        captureService.stopImmediately()
         availability = .idle
         previewFrame = nil
+        CameraArbiter.shared.release(.preview)
     }
 
     func switchPosition() {
+        // A flip restarts the session. If preemption already took the camera,
+        // do not bring Preview back up underneath the new owner.
+        guard CameraArbiter.shared.owner == .preview || CameraArbiter.shared.acquire(.preview) else {
+            availability = .failed("Another camera session is using the device.")
+            return
+        }
         runSession { service in await service.switchPosition() }
     }
 
@@ -101,12 +146,31 @@ final class PreviewViewModel {
     /// Session changes queue behind one another so a fast double tap on the
     /// flip button cannot interleave two reconfigurations.
     private func runSession(_ operation: @escaping @Sendable (CaptureService) async -> CaptureAvailability) {
-        let previous = sessionTask
+        let previous = sessionTask ?? retiringTask
+        let epoch = captureEpoch
         sessionTask = Task { [weak self, captureService] in
             _ = await previous?.value
-            let result = await operation(captureService)
+            // A halt cancels this task before the flip or start runs. Do not
+            // open the camera again after the arbiter has handed it on.
             guard !Task.isCancelled else { return }
-            self?.availability = result
+            let result = await operation(captureService)
+            guard let self else { return }
+            // A halt that landed while this start was in flight already
+            // stopped the session. Do not stop again if a newer start has
+            // already brought the camera back up.
+            guard epoch == self.captureEpoch else {
+                if self.sessionTask == nil {
+                    captureService.stopImmediately()
+                }
+                return
+            }
+            guard !Task.isCancelled else { return }
+            self.availability = result
+            // A failed start must not keep the camera slot: Preview would
+            // block setup and tracking while showing only an error.
+            if result != .running, CameraArbiter.shared.owner == .preview {
+                CameraArbiter.shared.release(.preview)
+            }
         }
     }
 

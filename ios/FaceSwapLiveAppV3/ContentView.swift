@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 enum AppTab: Hashable {
@@ -77,6 +78,7 @@ struct ContentView: View {
         }
         .onAppear {
             livingStill.start(viewModel: browserViewModel, tracking: faceTracking)
+            browserViewModel.applyBehaviorSettings()
         }
         .onChange(of: browserViewModel.behavior.settings.faceTrackingHaptics, initial: true) { _, on in
             faceTracking.isHapticsEnabled = on
@@ -93,6 +95,22 @@ struct ContentView: View {
         .accessibilityIdentifier(profileManager.hasActiveProfile && hasSelectedProfile ? "main-app" : "device-profiles")
         .onChange(of: scenePhase, initial: true) { _, phase in
             faceTracking.isForeground = phase == .active
+            HostTelemetryHub.shared.record(
+                .lifecycle,
+                code: "scene",
+                message: "Scene phase changed",
+                fields: ["phase": "\(phase)"]
+            )
+            if phase == .active {
+                faceTracking.reprobeLocalNetwork()
+                // A camera prompt the user denied never opens a stream, and
+                // native pages do not post a stop ping. Drop that claim so
+                // Preview and face tracking can use the device again.
+                let camera = AVCaptureDevice.authorizationStatus(for: .video)
+                if camera == .denied || camera == .restricted {
+                    CameraArbiter.shared.releaseWebPage()
+                }
+            }
         }
         // When the engine probe lands, any web view opened in the first beat
         // of the app's life gets its header refreshed to the engine's own story.

@@ -11,7 +11,58 @@ extension BrowserViewModel {
 
     /// Status ping from the page: which camera is being pulled, and where the
     /// queues currently sit. Only sent while the pill is switched on.
-    func handleStatusMessage(_ payload: [String: Any]) {
+    func handleStatusMessage(_ payload: [String: Any], isMainFrame: Bool = true) {
+        // Native camera, media off. This ping is only the arbiter signal:
+        // the page is not on an injected feed, so the live-stream UI stays
+        // out of it.
+        if payload["native"] as? Bool == true {
+            let doc = payload["doc"] as? String ?? ""
+            if payload["hello"] as? Bool == true {
+                // Iframes also run the document-start patch. Only the main
+                // document owns the camera token.
+                if isMainFrame, !doc.isEmpty {
+                    nativeDocumentToken = doc
+                    nativeFrameTokens = pendingNativeFrameTokens
+                    pendingNativeFrameTokens.removeAll()
+                } else if !doc.isEmpty {
+                    if nativeDocumentToken != nil {
+                        nativeFrameTokens.insert(doc)
+                    } else {
+                        pendingNativeFrameTokens.insert(doc)
+                    }
+                }
+                HostTelemetryHub.shared.record(
+                    .native,
+                    code: "doc_hello",
+                    message: "Native document hello",
+                    fields: ["doc": doc]
+                )
+                return
+            }
+            // A ping from the document that just navigated away must not
+            // move the next page's camera claim. Iframe getUserMedia uses its
+            // own `_doc`; those lifecycle pings still own the camera.
+            if isMainFrame {
+                guard !doc.isEmpty, doc == nativeDocumentToken else { return }
+            } else {
+                // An iframe ping is only current while the main document that
+                // owns this navigation still holds its token. After commit the
+                // token is cleared, so a late iframe stop cannot release the
+                // next page's claim.
+                guard !doc.isEmpty, nativeFrameTokens.contains(doc) else { return }
+            }
+            if payload["active"] as? Bool == true {
+                CameraArbiter.shared.noteNativeStreamActive()
+                HostTelemetryHub.shared.record(.native, code: "stream_active", message: "Native stream active", fields: ["doc": doc])
+            } else if payload["failed"] as? Bool == true {
+                CameraArbiter.shared.noteNativeStreamFailed()
+                HostTelemetryHub.shared.record(.native, code: "stream_failed", message: "Native stream failed", fields: ["doc": doc])
+            } else {
+                CameraArbiter.shared.noteNativeStreamStopped()
+                HostTelemetryHub.shared.record(.native, code: "stream_stop", message: "Native stream stopped", fields: ["doc": doc])
+            }
+            return
+        }
         // Pipeline error capture: a swallowed page-side failure, posted over
         // the private channel. Nothing else in this payload is meaningful.
         if payload["err"] as? Bool == true {
@@ -77,13 +128,30 @@ extension BrowserViewModel {
                 let newFacing: CameraFacing = facing == "environment" ? .back : .front
                 if activeStreamFacing != newFacing {
                     activeStreamFacing = newFacing
+                    mediaGeneration += 1
                     injectionTimeline.record(
                         .cameraSelected,
                         newFacing == .back ? "Back camera" : "Front camera"
                     )
                 }
             }
+            if let width = (payload["w"] as? NSNumber)?.intValue, width > 0 { negotiatedWidth = width }
+            if let height = (payload["h"] as? NSNumber)?.intValue, height > 0 { negotiatedHeight = height }
+            if active, !wasActive {
+                mediaGeneration += 1
+            }
             isLiveStreamActive = active
+            // Injected status must not move a native camera claim. With media
+            // off, WebKit owns the device and never posts this ping; a delayed
+            // injected stop would otherwise release the page while it still
+            // holds the camera.
+            if isMediaActive {
+                if active {
+                    CameraArbiter.shared.noteWebStreamActive()
+                } else if wasActive {
+                    CameraArbiter.shared.noteWebStreamStopped()
+                }
+            }
             // A live stream keeps the motion bridge running — its picture only
             // moves while real readings flow. A quiet page does not need it
             // unless the site itself was granted the sensors.
@@ -184,6 +252,8 @@ extension BrowserViewModel {
             host: host,
             pageURL: pageURL,
             requestedFacing: requestedFacing,
+            facingExplicit: (info["facingExplicit"] as? Bool)
+                ?? ((info["facingExplicit"] as? NSNumber)?.boolValue ?? false),
             requestedWidth: (info["width"] as? NSNumber)?.intValue,
             requestedHeight: (info["height"] as? NSNumber)?.intValue,
             requestedFrameRate: (info["frameRate"] as? NSNumber)?.doubleValue,

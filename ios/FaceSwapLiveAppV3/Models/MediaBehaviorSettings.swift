@@ -131,6 +131,13 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
     /// Constraint log and per-site history. Only while recording is on.
     var constraintHistoryLog: Bool = true
 
+    /// Experimental: Linux host harness — CDP inspection, unified-log codes,
+    /// JSONL ring buffer, and loopback HTTP reached through USB forwarding.
+    var hostLinuxHarnessEnabled: Bool = false
+
+    /// TCP port for `/health` and `/v1/*` when `hostLinuxHarnessEnabled` is on.
+    var hostDiagnosticsPort: UInt16 = 8765
+
     /// Guided multi-angle face mapping for the living still. Off by default.
     var guidedFaceMapping: Bool = false
 
@@ -199,6 +206,11 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
             && !showLivePeek
             && !watchdogAutoRepair
             && !pipelineErrorLog
+            && !pipelineDeepTrace
+            && !diagnosticsRecording
+            && !hideFloatingControls
+            && !guidedFaceMapping
+            && !pinRawDeviceIds
     }
 
     enum CodingKeys: String, CodingKey {
@@ -230,6 +242,8 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
         case constraintHistoryLog
         case guidedFaceMapping
         case hideFloatingControls
+        case hostLinuxHarnessEnabled
+        case hostDiagnosticsPort
     }
 
     init(
@@ -319,6 +333,8 @@ nonisolated struct MediaBehaviorSettings: Codable, Sendable, Equatable {
             pipelineErrorLog = false
             pipelineDeepTrace = false
         }
+        hostLinuxHarnessEnabled = try c.decodeIfPresent(Bool.self, forKey: .hostLinuxHarnessEnabled) ?? false
+        hostDiagnosticsPort = UInt16(clamping: try c.decodeIfPresent(Int.self, forKey: .hostDiagnosticsPort) ?? 8765)
     }
 }
 

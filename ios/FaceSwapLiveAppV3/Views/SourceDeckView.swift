@@ -427,7 +427,7 @@ struct SourceDeckView: View {
         .background(MediaTheme.card.opacity(0.65), in: .rect(cornerRadius: 10))
     }
 
-    fileprivate static let actionHeight: CGFloat = 32
+    fileprivate static let actionHeight: CGFloat = 40
 
     private func detailTone(hasSource: Bool, variants: SlotVariants, tint: Color) -> Color {
         guard hasSource else { return .secondary }
@@ -437,7 +437,7 @@ struct SourceDeckView: View {
     }
 
     private func slotDetail(hasSource: Bool, canPick: Bool, summary: String) -> String {
-        guard hasSource else { return canPick ? "Photo or video" : "Set Media 1 first" }
+        guard hasSource else { return canPick ? "Photo here · video from library" : "Set Media 1 first" }
         // "Set Media 1 first" reads on its own line under the lock.
         return summary
     }

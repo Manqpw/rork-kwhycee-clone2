@@ -118,6 +118,28 @@ final class MotionMatchService: NSObject {
     weak var webView: WKWebView?
 
     private var refRecorder: RefCameraRecorder?
+    /// True from the moment the reference pass asks for the camera until that
+    /// pass releases it. The stage stays idle while the recorder is starting,
+    /// so preemption cannot key off `isRunning` alone.
+    private var refPassActive = false
+    /// Set when a higher-priority owner takes the camera mid-check.
+    private(set) var wasPreempted = false
+
+    override init() {
+        super.init()
+        CameraArbiter.shared.registerStop(.testClip) { [weak self] in
+            guard let self else { return }
+            // Setup recording shares `.testClip`. Only a live reference pass
+            // belongs to this check.
+            guard self.refPassActive || self.refRecorder != nil else { return }
+            self.wasPreempted = true
+            self.refRecorder?.stop()
+            self.refRecorder = nil
+            self.refPassActive = false
+            self.stage = .failed("The camera was taken by another session.")
+        }
+    }
+
     private var refSamples: [ShiftSample] = []
     private var injSamples: [ShiftSample] = []
     private var injCanvasWidth: Double = 0
@@ -127,6 +149,8 @@ final class MotionMatchService: NSObject {
     // MARK: - Run
 
     func reset() {
+        wasPreempted = false
+        refPassActive = false
         refRecorder?.stop()
         refRecorder = nil
         refSamples = []
@@ -146,28 +170,55 @@ final class MotionMatchService: NSObject {
 
         // Reference pass: the real camera films while the sensor reads.
         let recorder = RefCameraRecorder()
+        let stillInt = Self.stillMs / 1_000
+        let waveInt = Self.waveMs / 1_000
+        // Publish the recorder and mark the pass live before `start`, so a
+        // preemption that lands while the camera is coming up can stop it.
+        refRecorder = recorder
+        refPassActive = true
+        stage = .refStill(stillInt)
+        guard CameraArbiter.shared.acquire(.testClip) else {
+            refRecorder = nil
+            refPassActive = false
+            stage = .failed("The camera is held by another session.")
+            return
+        }
         do {
             try await recorder.start(position: newFacing == .back ? .back : .front)
         } catch {
-            stage = .failed("No real camera here — run this check on your phone.")
+            recorder.stop()
+            refRecorder = nil
+            refPassActive = false
+            CameraArbiter.shared.release(.testClip)
+            if !wasPreempted {
+                stage = .failed("No real camera here — run this check on your phone.")
+            }
             return
         }
-        refRecorder = recorder
-        let stillInt = Self.stillMs / 1_000
-        let waveInt = Self.waveMs / 1_000
+        if wasPreempted {
+            recorder.stop()
+            refRecorder = nil
+            refPassActive = false
+            return
+        }
         for remaining in stride(from: stillInt, through: 1, by: -1) {
+            if wasPreempted { return }
             stage = .refStill(remaining)
             pullGyro()
             try? await Task.sleep(for: .seconds(1))
         }
         for remaining in stride(from: waveInt, through: 1, by: -1) {
+            if wasPreempted { return }
             stage = .refWave(remaining)
             pullGyro()
             try? await Task.sleep(for: .seconds(1))
         }
+        if wasPreempted { return }
         pullGyro()
         refSamples = recorder.snapshotAndStop()
         refRecorder = nil
+        refPassActive = false
+        CameraArbiter.shared.release(.testClip)
 
         // Injected pass: the page measures its own delivered canvas.
         stage = .injStill(stillInt)
@@ -457,10 +508,17 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
     private var previous: [UInt8]?
     private var wallOffset: Double = 0
     private var running = false
+    /// Set by `stop()` even before `startRunning`, so a preemption that lands
+    /// while the camera is still being configured cannot leave it running.
+    private var cancelled = false
 
     func start(position: AVCaptureDevice.Position) async throws {
         let granted = await AVCaptureDevice.requestAccess(for: .video)
         guard granted else { throw NSError(domain: "fsl.motion", code: 1) }
+        lock.lock()
+        let stoppedEarly = cancelled
+        lock.unlock()
+        guard !stoppedEarly else { throw NSError(domain: "fsl.motion", code: 3) }
         guard let device = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.builtInWideAngleCamera],
             mediaType: .video,
@@ -479,26 +537,39 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
         session.commitConfiguration()
         let clock = CMClockGetTime(CMClockGetHostTimeClock()).seconds
         wallOffset = Date().timeIntervalSince1970 * 1000 - clock * 1000
+        lock.lock()
         samples = []
         previous = nil
+        if cancelled {
+            lock.unlock()
+            throw NSError(domain: "fsl.motion", code: 3)
+        }
+        // Hold the lock across `startRunning` so `stop()` cannot slip in
+        // after the cancel check and before the camera actually opens.
         session.startRunning()
+        if cancelled || !session.isRunning {
+            lock.unlock()
+            if session.isRunning { session.stopRunning() }
+            throw NSError(domain: "fsl.motion", code: 3)
+        }
         running = true
+        lock.unlock()
     }
 
     func snapshotAndStop() -> [MotionMatchService.ShiftSample] {
-        if running {
-            session.stopRunning()
-            running = false
-        }
+        stop()
         lock.lock()
         defer { lock.unlock() }
         return samples
     }
 
     func stop() {
-        if running {
+        lock.lock()
+        cancelled = true
+        running = false
+        lock.unlock()
+        if session.isRunning {
             session.stopRunning()
-            running = false
         }
     }
 

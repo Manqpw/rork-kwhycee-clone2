@@ -36,7 +36,16 @@ final class SiteHistoryService {
     }
 
     func addEntries(_ newEntries: [SiteHistoryEntry]) {
-        entries.insert(contentsOf: newEntries, at: 0)
+        let fresh = newEntries.filter { incoming in
+            !entries.contains {
+                $0.timestamp == incoming.timestamp
+                    && $0.siteURL == incoming.siteURL
+                    && $0.requestedConstraints == incoming.requestedConstraints
+                    && $0.actualSettings == incoming.actualSettings
+            }
+        }
+        guard !fresh.isEmpty else { return }
+        entries.insert(contentsOf: fresh, at: 0)
         if entries.count > 500 {
             entries = Array(entries.prefix(500))
         }

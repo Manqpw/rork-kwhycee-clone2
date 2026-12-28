@@ -507,7 +507,9 @@ extension DeviceProfile {
     nonisolated public static func sanitized(_ profile: DeviceProfile) -> DeviceProfile {
         var p = profile
 
-        if p.name == "iPhone iPhone" { p.name = "iPhone" }
+        while p.name.contains("iPhone iPhone") {
+            p.name = p.name.replacingOccurrences(of: "iPhone iPhone", with: "iPhone")
+        }
         while p.deviceHardware.modelName.contains("iPhone iPhone") {
             p.deviceHardware.modelName = p.deviceHardware.modelName
                 .replacingOccurrences(of: "iPhone iPhone", with: "iPhone")

@@ -42,11 +42,16 @@ nonisolated enum StillRetarget {
     /// Renderer budget per frame. Detail drops before this clock does.
     static let maxFrameMilliseconds: Double = 8
 
-    /// Hard cap for one slot's working picture.
-    static let bytesPerSlot = 6 * 1024 * 1024
+    /// Hard cap for one slot's working picture. 12 MB holds a 1920×1440
+    /// document frame; the old 6 MB budget silently shrank those below 1600.
+    static let bytesPerSlot = 12 * 1024 * 1024
+    /// Document mode must not silently drop the long side under this floor.
+    static let documentFloor = 1600
 
     /// Longest side of the working picture.
-    static let maxLongSide = 768
+    /// Face-mode long side. Document mode uses `documentLongSide`.
+    static let maxLongSide = 1280
+    static let documentLongSide = 1920
 
     /// The page clock does not follow the phone's heat. Tracking does.
     static let followsHeat = false
@@ -222,10 +227,19 @@ nonisolated enum StillRetarget {
         var scale = min(1, Double(cap) / Double(max(width, height)))
         var outWidth = max(1, (width * scale).rounded())
         var outHeight = max(1, (height * scale).rounded())
+        let floor = longSide >= documentFloor ? min(documentFloor, cap) : 64
         while Int(outWidth * outHeight * 4) > bytesPerSlot, scale > 0.05 {
-            scale *= 0.75
-            outWidth = max(1, (width * scale).rounded())
-            outHeight = max(1, (height * scale).rounded())
+            let nextScale = scale * 0.75
+            let nextWidth = max(1, (width * nextScale).rounded())
+            let nextHeight = max(1, (height * nextScale).rounded())
+            // A document frame stays at or above the MRZ floor even when the
+            // byte budget would rather shrink it again.
+            if max(nextWidth, nextHeight) < Double(floor), max(width, height) >= Double(floor) {
+                break
+            }
+            scale = nextScale
+            outWidth = nextWidth
+            outHeight = nextHeight
         }
         return CGSize(width: outWidth, height: outHeight)
     }

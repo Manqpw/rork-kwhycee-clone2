@@ -111,19 +111,42 @@ extension BrowserViewModel {
             return
         }
         isFetchingConstraintLogs = true
-        webView.evaluateJavaScript(StyleSheetProvider.constraintLogReadScript) { [weak self] result, _ in
-            Task { @MainActor [weak self] in
-                guard let self else {
-                    completion?()
-                    return
-                }
-                self.isFetchingConstraintLogs = false
-                defer { completion?() }
-                guard let jsonStr = result as? String,
-                      let data = jsonStr.data(using: .utf8),
-                      let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
-                      !entries.isEmpty else { return }
-
+        let generation = pipelineDocumentGeneration
+        Task { @MainActor [weak self] in
+            guard let self else {
+                completion?()
+                return
+            }
+            let evaluated = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.constraintLogPeekScript
+            )
+            defer {
+                self?.isFetchingConstraintLogs = false
+                completion?()
+            }
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
+            let jsonStr: String?
+            switch evaluated {
+            case .success(let text):
+                jsonStr = text
+            case .failure:
+                return
+            }
+            guard let jsonStr,
+                  let data = jsonStr.data(using: .utf8),
+                  let entries = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+                  !entries.isEmpty else { return }
+            let rows = entries.compactMap { entry -> (timestamp: Double, result: String, done: Bool, stalled: Bool)? in
+                guard let timestamp = entry["timestamp"] as? Double else { return nil }
+                let result = entry["result"] as? String ?? ""
+                return (
+                    timestamp: timestamp,
+                    result: result,
+                    done: entry["done"] as? Bool ?? true,
+                    stalled: result.hasPrefix("stalled:")
+                )
+            }
                 let profileName = self.activeProfile?.name ?? "Unknown"
                 let logEntries = entries.map { entry -> ConstraintLogEntry in
                     var trace: [String] = []
@@ -156,11 +179,17 @@ extension BrowserViewModel {
                     )
                 }
 
-                if self.behavior.settings.isConstraintHistoryActive {
-                    self.constraintLog.addEntries(logEntries)
-                    self.siteHistory.addEntries(siteEntries)
-                }
+            if self.behavior.settings.isConstraintHistoryActive {
+                self.constraintLog.addEntries(logEntries)
+                self.siteHistory.addEntries(siteEntries)
             }
+            // Record first. A navigation during drain must not throw away rows
+            // the app already copied. Drain only if this document is still up.
+            guard self.pipelineDocumentGeneration == generation, self.webView === webView else { return }
+            _ = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.constraintLogDrainScript(rows: rows)
+            )
         }
     }
 }

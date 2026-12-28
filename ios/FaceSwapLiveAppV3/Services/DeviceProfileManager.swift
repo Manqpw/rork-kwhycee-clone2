@@ -65,7 +65,7 @@ final class DeviceProfileManager {
             webFingerprint: WebFingerprintSpec(
                 userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
                 platform: "iPhone", language: "en-US", languages: ["en-US"],
-                hardwareConcurrency: 6, deviceMemory: 8, maxTouchPoints: 5,
+                hardwareConcurrency: 4, deviceMemory: 8, maxTouchPoints: 5,
                 screenWidth: 393, screenHeight: 852, screenColorDepth: 24,
                 devicePixelRatio: 3, timezoneOffset: 0, timezone: "UTC",
                 doNotTrack: nil, vendor: "Apple Computer, Inc.",

@@ -14,6 +14,20 @@ final class BrowserViewModel {
     var estimatedProgress: Double = 0
 
     var pendingNavigationURL: URL?
+    /// Document token from the current page's document-start script. Native
+    /// camera pings from a document that has already gone away are ignored.
+    var nativeDocumentToken: String?
+    /// Iframe document tokens that said hello while the current main document
+    /// was current. Cleared on navigation commit.
+    var nativeFrameTokens: Set<String> = []
+    /// Iframe hellos that arrived before the main document token was set.
+    var pendingNativeFrameTokens: Set<String> = []
+    /// Bumped on navigation commit so a status message queued by the previous
+    /// document cannot rewrite the next page's camera token.
+    var nativeMessageEpoch: Int = 0
+    /// Last size the page reported for the live camera request.
+    var negotiatedWidth: Int = 0
+    var negotiatedHeight: Int = 0
 
     var bookmarks: [Bookmark] = []
     var showBookmarks: Bool = false
@@ -387,6 +401,11 @@ final class BrowserViewModel {
     /// liveness — otherwise every page transition reads as `live=0` and can
     /// trip a repair.
     var pageArrivedAt: Date?  // used by +Pipeline
+    /// Bumped synchronously when a navigation starts, so in-flight JS reads
+    /// can tell the document changed before the deferred page-change task.
+    var pipelineDocumentGeneration: Int = 0
+    var watchdogTickRunning = false
+    var pictureGuardPollRunning = false
 
     /// Latest native snapshot of the page, for the tiny look-in. Captured
     /// with the web view's own snapshot API, which the page cannot observe.
@@ -500,10 +519,20 @@ final class BrowserViewModel {
         for script in currentUserScripts() {
             controller.addUserScript(script)
         }
+        // Page-world set is atomic. The harness probe lives in `.defaultClient`
+        // and must be put back after every teardown or the next document is silent.
+        reinstallHostClientProbeIfNeeded()
         pipelineLog.addTrace(
             site: currentURL?.host() ?? "",
             "scripts: rebuilt document-start set (\(controller.userScripts.count) atomic injection)"
         )
+    }
+
+    /// Tears the document-start set down so the isolated harness probe can
+    /// leave with it. Page-world sources are unchanged.
+    func dropHostClientProbe() {
+        installedScriptFingerprint = nil
+        updateUserScripts()
     }
 
     /// Runs a rebuild that was deferred because a navigation was in flight.
@@ -643,7 +672,7 @@ final class BrowserViewModel {
         }
     }
 
-    private func buildStateJS() -> String {
+    func buildStateJS() -> String {
         let replaceAll = mediaMode == .replaceAll
         let defFacing = defaultFacingWhenUnspecified == .back ? "environment" : "user"
         let adv = advanceMode.jsValue

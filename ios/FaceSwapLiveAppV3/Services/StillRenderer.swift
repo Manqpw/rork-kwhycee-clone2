@@ -11,6 +11,7 @@ import UIKit
 /// clock does not.
 enum StillRenderer {
     private static var longSideCap = StillRetarget.maxLongSide
+    private static var preferredCeiling = StillRetarget.maxLongSide
     /// Consecutive frames that ran over the frame budget. A single spike
     /// (a texture upload landing mid-frame, a GC pause) must not cost the
     /// feed its resolution — only a sustained overload does.
@@ -23,7 +24,7 @@ enum StillRenderer {
     /// Over-budget frames in a row before the cap steps down.
     private static let overBudgetFramesToStep = 3
     /// The rungs the cap travels between: full detail down to the 256 px floor.
-    private static let capLadder: [Int] = [256, 324, 432, 576, StillRetarget.maxLongSide]
+    private static let capLadder: [Int] = [256, 324, 432, 576, 768, 960, StillRetarget.maxLongSide, StillRetarget.documentLongSide]
     private static var pipeline: (any MTLRenderPipelineState)?
     private static var device: (any MTLDevice)?
     private static var queue: (any MTLCommandQueue)?
@@ -35,6 +36,24 @@ enum StillRenderer {
     /// Current working resolution cap on the long side, after any frame-budget
     /// step-downs.
     static var currentLongSideCap: Int { longSideCap }
+
+    /// Rear-camera document shots keep the higher long side; face mode stays at 1280.
+    static func preferDocumentDetail(_ document: Bool) {
+        let ceiling = document ? StillRetarget.documentLongSide : StillRetarget.maxLongSide
+        let previousCeiling = preferredCeiling
+        preferredCeiling = ceiling
+        // Snap only when the mode itself changes, or when the current cap is
+        // above the new ceiling. 1280 is also a recovery rung in document
+        // mode, so treating it as a ceiling marker would jump straight back
+        // to 1920 on the next tick and skip the clean-frame climb.
+        if previousCeiling != ceiling {
+            if longSideCap > ceiling || longSideCap == previousCeiling {
+                longSideCap = ceiling
+            }
+        } else if longSideCap > ceiling {
+            longSideCap = ceiling
+        }
+    }
 
     /// Which render path is active on this device (`Metal GPU` vs `CPU fallback`).
     static var activeBackendName: String {
@@ -59,7 +78,12 @@ enum StillRenderer {
             // is not holding at this size. Step down only then.
             if overBudgetStreak >= Self.overBudgetFramesToStep {
                 overBudgetStreak = 0
-                let next = max(256, Int(Double(longSideCap) * 0.75))
+                // Document mode must not step under the MRZ floor. Face mode
+                // can still climb down the ladder toward 256.
+                let floor = preferredCeiling >= StillRetarget.documentLongSide
+                    ? StillRetarget.documentFloor
+                    : 256
+                let next = max(floor, Int(Double(longSideCap) * 0.75))
                 if next != longSideCap {
                     longSideCap = next
                     PipelineTrace.emit(
@@ -72,15 +96,15 @@ enum StillRenderer {
             // Well inside the budget, the cap climbs back toward full detail
             // one rung at a time. A transient spike can therefore cost a
             // moment of sharpness, never a permanent one.
-            if longSideCap < StillRetarget.maxLongSide, milliseconds < StillRetarget.maxFrameMilliseconds * 0.6 {
+            if longSideCap < preferredCeiling, milliseconds < StillRetarget.maxFrameMilliseconds * 0.6 {
                 cleanStreak += 1
                 if cleanStreak >= Self.cleanFramesPerRung {
                     cleanStreak = 0
                     // Climb the same ladder the step-down descended, so the
                     // cap never rests between the rungs both directions use.
                     longSideCap = min(
-                        StillRetarget.maxLongSide,
-                        Self.capLadder.first { $0 > longSideCap } ?? StillRetarget.maxLongSide
+                        preferredCeiling,
+                        Self.capLadder.first { $0 > longSideCap } ?? preferredCeiling
                     )
                     PipelineTrace.emit(
                         String(format: "kernel: render steady well inside budget — long side recovered to %d px", longSideCap)

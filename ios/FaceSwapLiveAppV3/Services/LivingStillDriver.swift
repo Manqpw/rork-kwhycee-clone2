@@ -25,6 +25,8 @@ final class LivingStillDriver {
     private var pollMisses = 0
     private var lastGeneration = 0
     private var tickCount = 0
+    private var encodeSeq = 0
+    private var publishedSeq = 0
     /// Recent tick timestamps, for the measured draw rate the readouts show.
     private var fpsSamples: [TimeInterval] = []
     /// One entry per media slot (so the cache never outgrows the four slots),
@@ -94,6 +96,7 @@ final class LivingStillDriver {
             trace(String(format: "draw: loop stopped — %d frames rendered this session", renderedFrames))
         }
         restoreIfNeeded()
+        FrameRelay.shared.clear()
         server.stop()
         isDrivingDrawFps = false
         isDriverRunning = false
@@ -112,6 +115,8 @@ final class LivingStillDriver {
             lastGeneration = viewModel.mediaGeneration
             attached = false
         }
+
+        StillRenderer.preferDocumentDetail(viewModel.livingFeed?.facing == .back || viewModel.activeStreamFacing == .back)
 
         guard let still = activeStill(in: viewModel) else {
             let reason: String
@@ -239,10 +244,19 @@ final class LivingStillDriver {
         }
         // The rendered picture is the feed truth: the look-in shows it.
         viewModel.livingPreview = picture
-        guard let jpeg = picture.jpegData(compressionQuality: 0.72) else { return }
-        lastJpegBytes = jpeg.count
-        server.start()
-        server.publish(jpeg)
+        let generation = viewModel.mediaGeneration
+        let rendered = picture
+        encodeSeq += 1
+        let ticket = encodeSeq
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let jpeg = rendered.jpegData(compressionQuality: 0.72) else { return }
+            await MainActor.run {
+                guard let self, ticket >= self.publishedSeq else { return }
+                self.publishedSeq = ticket
+                self.lastJpegBytes = jpeg.count
+                FrameRelay.shared.publish(jpeg, generation: generation)
+            }
+        }
         attachIfNeeded()
         if tickCount % 6 == 0 || renderedFrames <= 3 {
             syncTelemetry(isFeedingPage: true, gateReason: "Feeding page at 30 fps")
@@ -311,7 +325,7 @@ final class LivingStillDriver {
             frameServerPort: server.port,
             frameServerHasClient: server.hasClient,
             frameServerClientCount: server.clientCount,
-            framesServedToPage: server.framesServedToPage,
+            framesServedToPage: max(server.framesServedToPage, FrameRelay.shared.framesServed),
             isWebViewAttached: attached,
             lastAttachResult: lastAttachResult,
             lastFeedPollAnswer: lastFeedPollAnswer,
@@ -434,7 +448,7 @@ final class LivingStillDriver {
         pollMisses = 0
         lastFeedPollAnswer = answer
         let parts = answer.split(separator: ":")
-        guard parts.count == 2, let slot = Int(parts[1]) else {
+        guard parts.count >= 2, let slot = Int(parts[1]) else {
             if answer == "idle" || answer == "other" { viewModel?.livingFeed = nil }
             return
         }
@@ -443,7 +457,11 @@ final class LivingStillDriver {
     }
 
     private func attachIfNeeded() {
-        guard !attached, let port = server.port, let webView = viewModel?.webView else { return }
+        guard !attached, let webView = viewModel?.webView else { return }
+        // Port 0 means the loopback listener is not ready. The bridge can
+        // still arm without it; the attach script returns idle if neither
+        // path is available, and the next tick tries again.
+        let port = server.port ?? 0
         attached = true
         webView.evaluateJavaScript(StillDelivery.attachScript(port: port)) { [weak self] result, _ in
             Task { @MainActor in
@@ -452,7 +470,7 @@ final class LivingStillDriver {
                 if reply == "idle" {
                     self?.attached = false
                 } else {
-                    self?.trace("feed: frame server attached on port \(port)")
+                    self?.trace("feed: frame bridge attached")
                 }
             }
         }

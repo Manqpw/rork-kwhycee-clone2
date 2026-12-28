@@ -51,6 +51,7 @@ struct DiagnosticsView: View {
                 audioRouteSection
             }
             group("Logs & export") {
+                hostTelemetrySection
                 constraintLogSection
                 siteHistorySection
                 exportBundleSection
@@ -1043,6 +1044,34 @@ struct DiagnosticsView: View {
         }
     }
 
+    // MARK: - Host telemetry
+
+    private var hostTelemetrySection: some View {
+        sectionCard("Host telemetry", icon: "dot.radiowaves.left.and.right", sectionID: "host") {
+            let events = HostTelemetryHub.shared.ring.suffix(12).reversed()
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(HostTelemetryHub.shared.ring.count) events in the ring. USB pull: Documents/kestrel-host/")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if events.isEmpty {
+                    Text("No host events yet.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(events)) { event in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(event.cat) · \(event.code)")
+                                .font(.caption.weight(.semibold).monospaced())
+                            Text(event.msg)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: - Export Bundle
 
     private var exportBundleSection: some View {
@@ -1074,7 +1103,8 @@ struct DiagnosticsView: View {
                             pipelineTraces: viewModel.pipelineLog.traces,
                             liveLinkSnapshot: LiveLinkDiagnosticsEvaluator
                                 .snapshot(tracking: tracking, viewModel: viewModel),
-                            injectionTimeline: viewModel.injectionTimeline.events
+                            injectionTimeline: viewModel.injectionTimeline.events,
+                            hostTelemetry: HostTelemetryHub.shared.ring
                         )
                     }
                 } label: {

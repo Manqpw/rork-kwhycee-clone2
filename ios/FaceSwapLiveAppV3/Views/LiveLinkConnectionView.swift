@@ -27,6 +27,9 @@ struct LiveLinkConnectionView: View {
                 if !LivingStills.isAvailable {
                     unavailableCard
                 }
+                if tracking.mode == .secondPhone, tracking.localNetworkPermission == .denied {
+                    localNetworkDeniedCard
+                }
                 hintCard
                 LiveLinkStillCard(viewModel: viewModel)
                 controlsCard
@@ -54,6 +57,7 @@ struct LiveLinkConnectionView: View {
             .animation(.spring(response: 0.35, dampingFraction: 0.86), value: tracking.mode)
         }
         .scrollDismissesKeyboard(.interactively)
+        .contentMargins(.bottom, 24, for: .scrollContent)
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Live Link")
         .onAppear {
@@ -508,7 +512,7 @@ struct LiveLinkConnectionView: View {
             Label(copied ? "Copied" : "Copy address",
                   systemImage: copied ? "checkmark" : "doc.on.doc")
                 .font(.caption.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 40)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background(.white.opacity(0.08), in: .rect(cornerRadius: 10))
         }
         .buttonStyle(.plain)
@@ -1233,6 +1237,41 @@ struct LiveLinkConnectionView: View {
         .padding(14)
         .faceGlass(cornerRadius: 14)
         .sensoryFeedback(.success, trigger: doneCount == steps.count) { _, isComplete in isComplete }
+    }
+
+    // MARK: - Local Network recovery
+
+    private var localNetworkDeniedCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Local Network is off", systemImage: "lock.shield")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.orange)
+            Text("Second-iPhone Live Link cannot receive packets until Local Network is allowed for this app. Open Settings, turn it on, then return here.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                UIApplication.shared.open(url)
+            } label: {
+                Label("Open Settings", systemImage: "gearshape")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(.orange.opacity(0.16), in: .rect(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+            Button {
+                tracking.reprobeLocalNetwork()
+            } label: {
+                Label("Try again", systemImage: "arrow.clockwise")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+        .faceGlass(cornerRadius: 14)
+        .accessibilityIdentifier("local-network-denied")
     }
 
     // MARK: - Settings & privacy

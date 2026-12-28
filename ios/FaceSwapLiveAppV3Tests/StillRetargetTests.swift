@@ -239,6 +239,20 @@ struct StillRetargetTests {
         #expect(Int(size.width * size.height * 4) <= StillRetarget.bytesPerSlot)
     }
 
+    @Test func documentWorkingSizeStaysAtOrAboveTheMRZFloor() {
+        let landscape = StillRetarget.workingSize(
+            for: CGSize(width: 1920, height: 1080),
+            longSide: StillRetarget.documentLongSide
+        )
+        let portrait = StillRetarget.workingSize(
+            for: CGSize(width: 1440, height: 1920),
+            longSide: StillRetarget.documentLongSide
+        )
+        #expect(max(landscape.width, landscape.height) >= CGFloat(StillRetarget.documentFloor))
+        #expect(max(portrait.width, portrait.height) >= CGFloat(StillRetarget.documentFloor))
+        #expect(max(landscape.width, landscape.height) == 1920)
+    }
+
     @Test func deliveryDoesNotNameAFaceOrTouchFraming() {
         let script = StillDelivery.attachScript(port: 9)
             + StillDelivery.restoreScript()

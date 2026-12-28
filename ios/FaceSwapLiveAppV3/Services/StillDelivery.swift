@@ -19,9 +19,53 @@ nonisolated enum StillDelivery {
         var lay=s&&s._lv&&s._lv.lay;
         var img=lay&&lay.img;
         if(!img)return 'idle';
+        if(lay.bridge===1)return 'live';
         if(img.src&&img.src.indexOf('127.0.0.1:')>=0)return 'live';
         img.onload=null;
         img.onerror=null;
+        var handler=(s&&s._kf)||(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.kestrelFrame);
+        if(handler&&handler.postMessage){
+            lay.live=1;
+            if(lay.rig)lay.rig.live=1;
+            lay.bridge=1;
+            lay.bridgeSeq=0;
+            lay.openGen=(s&&s._openGen)||0;
+            var pull=function(){
+                if(lay.bridge!==1||lay.bridgeBusy)return;
+                lay.bridgeBusy=1;
+                var want=lay.bridgeSeq||0;
+                handler.postMessage({seq:want,gen:lay.openGen||0}).then(function(reply){
+                    lay.bridgeBusy=0;
+                    if(lay.bridge!==1)return;
+                    if(reply&&(reply.bytes||reply.b64)){
+                        var seq=reply.seq||0;
+                        if(seq>=want){
+                            lay.bridgeSeq=seq;
+                            if(reply.bytes){
+                                var raw=reply.bytes;
+                                var u8=raw instanceof Uint8Array?raw:(raw instanceof ArrayBuffer?new Uint8Array(raw):new Uint8Array(raw));
+                                var blob=new Blob([u8],{type:'image/jpeg'});
+                                var previous=lay.bridgeURL;
+                                lay.bridgeURL=URL.createObjectURL(blob);
+                                img.src=lay.bridgeURL;
+                                if(previous)try{URL.revokeObjectURL(previous);}catch(eUrl){}
+                            }else{
+                                img.src='data:image/jpeg;base64,'+reply.b64;
+                            }
+                        }
+                    }
+                    lay.bridgeTimer=setTimeout(pull,33);
+                }).catch(function(){
+                    lay.bridgeBusy=0;
+                    if(lay.bridge===1)lay.bridgeTimer=setTimeout(pull,33);
+                });
+            };
+            if(lay.bridgeTimer){clearInterval(lay.bridgeTimer);clearTimeout(lay.bridgeTimer);}
+            lay.bridgeBusy=0;
+            pull();
+            return 'armed';
+        }
+        if(!\(port))return 'idle';
         lay.live=1;
         if(lay.rig)lay.rig.live=1;
         img.src='http://127.0.0.1:\(port)/s.jpg';
@@ -42,6 +86,9 @@ nonisolated enum StillDelivery {
         var img=lay&&lay.img;
         if(!img||!lay.src)return 'idle';
         lay.live=0;
+        lay.bridge=0;
+        if(lay.bridgeTimer){clearInterval(lay.bridgeTimer);clearTimeout(lay.bridgeTimer);lay.bridgeTimer=null;}
+        lay.bridgeBusy=0;
         if(lay.rig)lay.rig.live=0;
         if(img.src===lay.src)return 'still';
         img.onload=null;
@@ -65,7 +112,9 @@ nonisolated enum StillDelivery {
         var lay=s._lv.lay;
         if(lay.k!=='i')return 'other';
         var facing=s._lv.facing==='environment'?'b':'f';
-        return facing+':'+(lay.slot||0);
+        var owned=0;
+        try{owned=(s._route&&s._route.owned)||0;}catch(e){}
+        return facing+':'+(lay.slot||0)+':'+(lay.live?1:0)+':'+owned;
         }catch(e){return 'idle';}
         })();
         """

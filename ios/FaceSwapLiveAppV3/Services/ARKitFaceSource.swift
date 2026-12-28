@@ -42,7 +42,14 @@ final class ARKitFaceSource {
             sink.yield(.cameraDenied)
             return
         }
-        guard !Task.isCancelled else { return }
+        guard CameraArbiter.shared.acquire(.faceTracking) else {
+            sink.yield(.failed("The camera is held by another session."))
+            return
+        }
+        guard !Task.isCancelled else {
+            CameraArbiter.shared.release(.faceTracking)
+            return
+        }
 
         appliedRate = TrackerRate.framesPerSecond(for: ProcessInfo.processInfo.thermalState)
         relay.sessionRestarted()
@@ -52,10 +59,12 @@ final class ARKitFaceSource {
 
     /// Releases the camera immediately, before anything else may open it.
     func stop() {
-        guard isRunning else { return }
-        session.pause()
-        isRunning = false
-        appliedRate = 0
+        if isRunning {
+            session.pause()
+            isRunning = false
+            appliedRate = 0
+        }
+        CameraArbiter.shared.release(.faceTracking)
     }
 
     /// Steps the tracker between 60 and 30 without resetting the face.

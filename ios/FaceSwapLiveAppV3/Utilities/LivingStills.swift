@@ -1,13 +1,8 @@
 import Foundation
 
-/// Living stills stay off in App Store builds until the iPhone 17 pass is done.
-/// Debug builds keep the engine available so it can be exercised.
+/// Living stills ship in every configuration now that the iPhone 17 Safari
+/// baseline (K-00) is committed. The runtime gate still requires a still on
+/// an active feed, the app in the foreground, and the camera free.
 nonisolated enum LivingStills {
-    static var isAvailable: Bool {
-        #if DEBUG
-        true
-        #else
-        false
-        #endif
-    }
+    static var isAvailable: Bool { true }
 }

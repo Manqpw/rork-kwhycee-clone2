@@ -192,9 +192,10 @@ struct LivePreviewView: View {
                     Image(systemName: "xmark")
                         .font(.callout.bold())
                         .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
+                        .frame(width: 44, height: 44)
                         .background(.ultraThinMaterial, in: Circle())
                 }
+                .accessibilityLabel("Clear selected image")
                 .transition(.scale.combined(with: .opacity))
             }
 
@@ -206,9 +207,11 @@ struct LivePreviewView: View {
                 Image(systemName: viewModel.showDebugOverlay ? "eye.fill" : "eye.slash")
                     .font(.callout.bold())
                     .foregroundStyle(viewModel.showDebugOverlay ? .yellow : .white)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .background(.ultraThinMaterial, in: Circle())
             }
+
+            .accessibilityLabel(viewModel.showDebugOverlay ? "Hide face points" : "Show face points")
 
             Button { viewModel.switchPosition() } label: {
                 Image(systemName: "arrow.triangle.2.circlepath")
@@ -275,11 +278,11 @@ struct LivePreviewView: View {
                 }
             }
             .buttonStyle(CaptureButtonStyle())
-            .disabled(!viewModel.isCameraRunning)
-            .opacity(viewModel.isCameraRunning ? 1 : 0.4)
+            .disabled(!viewModel.isCameraRunning || viewModel.overlayImage == nil)
+            .opacity(viewModel.isCameraRunning && viewModel.overlayImage != nil ? 1 : 0.4)
             .sensoryFeedback(.impact(weight: .medium), trigger: viewModel.showCaptureFlash)
             .accessibilityLabel("Take photo")
-            .accessibilityHint(viewModel.isCameraRunning ? "" : "Select an image to start the camera first")
+            .accessibilityHint(viewModel.overlayImage == nil ? "Select an image first" : "Captures a preview still. This does not send media to a website.")
 
             Spacer()
 
@@ -352,6 +355,7 @@ private struct CameraUnavailableView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 11)
+                    .frame(minHeight: 44)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.top, 4)
             }

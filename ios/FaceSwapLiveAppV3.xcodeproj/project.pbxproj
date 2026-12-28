@@ -29,9 +29,22 @@
 		105FC5932E9EAD3200EA8BCF /* FaceSwapLiveAppV3UITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FaceSwapLiveAppV3UITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		10FSYNC12E9EAD3100EA8BCF /* Exceptions for "FaceSwapLiveAppV3" folder in "FaceSwapLiveAppV3" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 105FC5792E9EAD3100EA8BCF /* FaceSwapLiveAppV3 */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		105FC57C2E9EAD3100EA8BCF /* FaceSwapLiveAppV3 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				10FSYNC12E9EAD3100EA8BCF /* Exceptions for "FaceSwapLiveAppV3" folder in "FaceSwapLiveAppV3" target */,
+			);
 			path = FaceSwapLiveAppV3;
 			sourceTree = "<group>";
 		};
@@ -400,17 +413,19 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FaceSwapLiveAppV3/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSBonjourServices = (
 					_kwlink._udp,
 					"_facelive-listen._udp",
+					"_kestrelhost._tcp",
 				);
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "The front camera reads facial movement to animate a still on this device. Video stays on this device and is not saved.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "FaceSwapLive announces itself and listens for facial movement from a second iPhone running Live Link Face on your Wi-Fi or hotspot. No face data is sent.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "FaceSwapLive announces itself and listens for facial movement from a second iPhone running Live Link Face on your Wi-Fi or hotspot. Linux host diagnostics stay on the phone loopback for USB forwarding. No face data is sent.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "FaceSwapLive needs microphone access to capture device audio specs for accurate profile matching.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "FaceSwapLive saves your prepared media to Photos so you can choose it from the real iOS picker.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -444,15 +459,17 @@
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FaceSwapLiveAppV3/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSBonjourServices = (
 					_kwlink._udp,
 					"_facelive-listen._udp",
+					"_kestrelhost._tcp",
 				);
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSCameraUsageDescription = "The front camera reads facial movement to animate a still on this device. Video stays on this device and is not saved.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "FaceSwapLive announces itself and listens for facial movement from a second iPhone running Live Link Face on your Wi-Fi or hotspot. No face data is sent.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "FaceSwapLive announces itself and listens for facial movement from a second iPhone running Live Link Face on your Wi-Fi or hotspot. Linux host diagnostics stay on the phone loopback for USB forwarding. No face data is sent.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "FaceSwapLive needs microphone access to capture device audio specs for accurate profile matching.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "FaceSwapLive saves your prepared media to Photos so you can choose it from the real iOS picker.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

@@ -32,6 +32,9 @@ nonisolated struct MediaRequestPrompt: Sendable, Identifiable {
 
     /// What the site asked for, already flattened out of the constraint object.
     var requestedFacing: String?
+    /// True only when the request itself named a facing. `{video:true}` fills
+    /// the default facing later and must keep the 640×480 answer.
+    var facingExplicit: Bool = false
     var requestedWidth: Int?
     var requestedHeight: Int?
     var requestedFrameRate: Double?

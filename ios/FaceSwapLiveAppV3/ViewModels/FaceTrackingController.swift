@@ -408,6 +408,35 @@ final class FaceTrackingController {
         port = Self.sanitizedPort(storedPort) ?? LiveLinkFacePacket.defaultPort
         hasSeenGreenDotNote = defaults.bool(forKey: Self.greenDotNoteKey)
         hasSeenPillTip = defaults.bool(forKey: Self.pillTipKey)
+        CameraArbiter.shared.registerStop(.faceTracking) { [weak self] in
+            guard let self else { return }
+            self.stopSource()
+            // `stopSource` clears the running flag and leaves `state` alone.
+            // The gate is often still open, so the UI must not keep showing
+            // the tracking state from before the yield.
+            self.state = self.isEnabled ? .standby : .off
+        }
+        CameraArbiter.shared.registerFree { [weak self] in
+            // The page or Preview gave the camera back. The gate properties
+            // did not change, so nothing else would call reconcile.
+            self?.reconcile()
+        }
+    }
+
+    /// Re-open the listener after the user returns from Settings so a Local
+    /// Network grant is picked up without a relaunch.
+    func reprobeLocalNetwork() {
+        guard mode == .secondPhone, isEnabled else { return }
+        // Only a denied grant needs a re-probe. `resetPipeline` puts the
+        // state back to unknown while a healthy listener is running, and
+        // restarting on that would drop the sender every time the app
+        // returns to the foreground.
+        guard localNetworkPermission == .denied else { return }
+        localNetworkPermission = .unknown
+        if isSourceRunning {
+            stopSource()
+        }
+        reconcile()
     }
 
     // MARK: - Calibration
