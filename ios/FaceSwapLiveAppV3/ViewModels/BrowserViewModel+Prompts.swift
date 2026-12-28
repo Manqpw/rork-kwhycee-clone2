@@ -399,23 +399,31 @@ extension BrowserViewModel {
     /// page load that created it, so nothing could ever answer it and sites
     /// gave up long before the feed arrived. A decision that lands after the
     /// page is really gone resolves against nothing and is a harmless no-op.
-    func discardPendingPrompt() {
+    func discardPendingPrompt(notifyPage: Bool = true) {
         if let cameraPrompt = pendingCameraPermission {
             pendingCameraPermission = nil
             cameraPermissionWantsCard = false
-            webView?.evaluateJavaScript(
-                StyleSheetProvider.resolvePromptScript(id: cameraPrompt.id, decision: .proceed),
-                completionHandler: nil
-            )
+            if notifyPage {
+                webView?.evaluateJavaScript(
+                    StyleSheetProvider.resolvePromptScript(id: cameraPrompt.id, decision: .proceed),
+                    completionHandler: nil
+                )
+            }
         }
         if let prompt = pendingPrompt {
             pendingPrompt = nil
-            webView?.evaluateJavaScript(
-                StyleSheetProvider.resolvePromptScript(id: prompt.id, decision: .proceed),
-                completionHandler: nil
-            )
+            if notifyPage {
+                webView?.evaluateJavaScript(
+                    StyleSheetProvider.resolvePromptScript(id: prompt.id, decision: .proceed),
+                    completionHandler: nil
+                )
+            }
         }
-        drainQueuedLivePrompts(cancelled: false)
+        if notifyPage {
+            drainQueuedLivePrompts(cancelled: false)
+        } else {
+            queuedLivePrompts.removeAll()
+        }
     }
 
     /// Hands the decision back to the waiting page and clears the card.

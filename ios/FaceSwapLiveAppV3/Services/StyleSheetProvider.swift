@@ -2794,8 +2794,8 @@ nonisolated enum StyleSheetProvider {
         s._fxc=null;
         if(s._lv){disposeLayer(s._lv.lay);s._lv=null;}
         if(s._ve){try{s._ve.pause();s._ve.removeAttribute('src');s._ve.load();}catch(e){}s._ve=null;}
-        if(s._pcA){try{s._pcA.close();}catch(e){}s._pcA=null;}
-        if(s._pcB){try{s._pcB.close();}catch(e){}s._pcB=null;}
+        // The page may be holding the relayed receiver track. Leave that pair
+        // open until the replacement feed is ready; the open path closes it.
         if(s._ac){try{s._ac.close();}catch(e){}s._ac=null;}
         // Tracks already handed to the page stay live. The next open builds a
         // new stream from the same canvas, and the earlier caller keeps its
@@ -4581,8 +4581,20 @@ nonisolated enum StyleSheetProvider {
             }
         }catch(eHold){heldFrame=null;}
         var previousStream=s._st;
+        var previousPcA=s._pcA,previousPcB=s._pcB;
         cleanup();
         if(heldFrame)s._heldFrame=heldFrame;
+        var endPrevious=function(){
+            if(previousStream){
+                try{previousStream.getTracks().forEach(function(t){t.stop();});}catch(ePrev){}
+                previousStream=null;
+            }
+            var st=gs();
+            if(st&&st._pcA===previousPcA){st._pcA=null;st._pcB=null;}
+            try{if(previousPcA)previousPcA.close();}catch(ePcA){}
+            try{if(previousPcB)previousPcB.close();}catch(ePcB){}
+            previousPcA=null;previousPcB=null;
+        };
         var prevIdx=isBack?(s.bi||0):(s.fi||0);
         var itemSide=isBack;
         var item=currentSeqItem(isBack);
@@ -4598,7 +4610,10 @@ nonisolated enum StyleSheetProvider {
         var p;
         if(imgSrc)p=imageStream(requestedFacing,item,imgSrc);
         else if(vidSrc)p=videoStream(requestedFacing,item,vidSrc);
-        else return Promise.reject(new DOMException('Could not start video source','NotFoundError'));
+        else{
+            endPrevious();
+            return Promise.reject(new DOMException('Could not start video source','NotFoundError'));
+        }
         return p.then(function(st){
             if(openGen!==s._openGen){
                 try{st.getTracks().forEach(function(t){t.stop();});}catch(eStop){}
@@ -4607,9 +4622,7 @@ nonisolated enum StyleSheetProvider {
             // The replacement is ready. End the stream this open replaced so
             // capture tracks do not pile up, without cutting the earlier feed
             // off before the new one exists.
-            if(previousStream&&previousStream!==st){
-                try{previousStream.getTracks().forEach(function(t){t.stop();});}catch(ePrev){}
-            }
+            if(previousStream!==st)endPrevious();
             var servedIdx=itemSide?(s.bi||0):(s.fi||0);
             if(item&&typeof item.i==='number')servedIdx=item.i;
             reportServed(itemSide,servedIdx);
@@ -4618,6 +4631,9 @@ nonisolated enum StyleSheetProvider {
                 s._lastOpen={isBack:itemSide,prevIdx:prevIdx,at:nowMs()};
             }
             return st;
+        },function(err){
+            endPrevious();
+            return Promise.reject(err);
         });
     }
 

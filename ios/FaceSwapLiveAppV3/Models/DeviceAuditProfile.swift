@@ -795,7 +795,7 @@ nonisolated struct DeviceAuditProfile: Codable, Sendable {
                 powerEfficientModes: template?.label.caseInsensitiveCompare(wkCam.label) == .orderedSame
                     ? (template?.powerEfficientModes ?? [false])
                     : (wkCam.supportsPowerEfficient ? [false, true] : [false]),
-                aspectRatioMin: wkCam.minAspectRatio > 0
+                aspectRatioMin: (wkCam.minAspectRatio > 0 && abs(wkCam.minAspectRatio - 0.00025) > 0.0000001)
                     ? wkCam.minAspectRatio
                     : (template?.aspectRatioMin ?? 0.00033068783068783067)
             ))

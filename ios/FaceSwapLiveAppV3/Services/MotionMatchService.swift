@@ -550,6 +550,10 @@ nonisolated final class RefCameraRecorder: NSObject, AVCaptureVideoDataOutputSam
         // camera opens with the lock released. A cancel that lands during
         // startup is noticed immediately afterwards and the session is stopped.
         sessionQueue.sync {
+            lock.lock()
+            let stopped = cancelled
+            lock.unlock()
+            guard !stopped else { return }
             session.startRunning()
         }
         lock.lock()

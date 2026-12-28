@@ -327,7 +327,9 @@ struct BrowserWebContainer: UIViewRepresentable {
             // Run on this turn. A deferred task can land after the new document
             // has already asked for the camera, and discarding that prompt would
             // approve the new page by accident.
-            viewModel?.discardPendingPrompt()
+            // The old document is already gone. Resolving its prompt id now
+            // can land in the new document, whose prompt ids start over at 1.
+            viewModel?.discardPendingPrompt(notifyPage: false)
             viewModel?.discardPendingMotionPrompt()
             viewModel?.activeStreamFacing = nil
             viewModel?.isLiveStreamActive = false

@@ -1065,6 +1065,10 @@ nonisolated final class SetupCameraHold: @unchecked Sendable {
         guard current else { return false }
         var started = false
         sessionQueue.sync {
+            lock.lock()
+            let stillCurrent = epoch == claim
+            lock.unlock()
+            guard stillCurrent else { return }
             session.startRunning()
             started = session.isRunning
         }
