@@ -12,7 +12,7 @@ struct FrameRelayTests {
         relay.publish(Data([0xFF, 0xD8, 0xFF]))
         let first = relay.reply(after: 0)
         #expect(first?["seq"] as? Int == 1)
-        #expect((first?["bytes"] as? [UInt8])?.isEmpty == false)
+        #expect((first?["bytes"] as? Data)?.isEmpty == false)
         #expect(first?["b64"] == nil)
         #expect(relay.reply(after: 1) == nil)
 

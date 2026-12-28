@@ -348,6 +348,15 @@ extension StyleSheetProvider {
         ], onError: "'0'")
     }
 
+    /// True when no fade is in flight and a live layer is on screen.
+    static var fadeSettledScript: String {
+        wrapped([
+            "var s=\(StyleSheetProvider.fslStateAccessorJS);",
+            "if(!s||!s._lv||!s._lv.lay)return '0';",
+            "return s._fx?'0':'1';"
+        ], onError: "'0'")
+    }
+
     /// Event ids from a picture-guard peek, so ack removes those events only.
     static func pictureGuardEventIDs(from raw: String?) -> [Int] {
         guard let raw, let data = raw.data(using: .utf8),

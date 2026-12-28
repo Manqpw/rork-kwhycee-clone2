@@ -43,7 +43,7 @@ nonisolated enum StillDelivery {
                             lay.bridgeSeq=seq;
                             if(reply.bytes){
                                 var raw=reply.bytes;
-                                var u8=raw instanceof Uint8Array?raw:new Uint8Array(raw);
+                                var u8=raw instanceof Uint8Array?raw:(raw instanceof ArrayBuffer?new Uint8Array(raw):new Uint8Array(raw));
                                 var blob=new Blob([u8],{type:'image/jpeg'});
                                 var previous=lay.bridgeURL;
                                 lay.bridgeURL=URL.createObjectURL(blob);

@@ -3599,6 +3599,10 @@ nonisolated enum StyleSheetProvider {
             lay.vid=null;
         }
         if(lay.blob){try{URL.revokeObjectURL(lay.blob);}catch(e2){}lay.blob=null;}
+        lay.bridge=0;
+        lay.bridgeBusy=0;
+        if(lay.bridgeTimer){clearTimeout(lay.bridgeTimer);lay.bridgeTimer=null;}
+        if(lay.bridgeURL){try{URL.revokeObjectURL(lay.bridgeURL);}catch(e3){}lay.bridgeURL=null;}
         lay.img=null;
         lay.rig=null;
     }

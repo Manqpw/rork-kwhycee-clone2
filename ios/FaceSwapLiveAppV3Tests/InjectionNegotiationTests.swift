@@ -54,7 +54,7 @@ struct InjectionNegotiationTests {
         relay.publish(Data([0xFF, 0xD8, 0x02]), generation: 3)
         let reply = relay.reply(after: 0, generation: 4)
         #expect(reply?["seq"] as? Int == 1)
-        #expect(relay.reply(after: 0, generation: 3)?["seq"] as? Int == 1)
+        #expect((relay.reply(after: 0, generation: 3)?["bytes"] as? Data)?.isEmpty == false)
         relay.clear()
     }
 

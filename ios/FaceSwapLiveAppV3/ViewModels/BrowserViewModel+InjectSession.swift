@@ -158,12 +158,18 @@ extension BrowserViewModel {
     func previewCanvasSize(prompt: MediaRequestPrompt, facing: CameraFacing) -> (Int, Int) {
         let audit = behavior.audit
         let camera = facing == .front ? audit.defaultUserCamera : audit.defaultEnvironmentCamera
-        if let width = prompt.requestedWidth, let height = prompt.requestedHeight, width > 0, height > 0 {
+        if prompt.requestedWidth != nil || prompt.requestedHeight != nil {
             if let camera {
-                let mode = camera.resolveMode(width: width, height: height, aspect: nil)
+                let mode = camera.resolveMode(
+                    width: prompt.requestedWidth,
+                    height: prompt.requestedHeight,
+                    aspect: nil
+                )
                 return (mode.width, mode.height)
             }
-            return (width, height)
+            if let width = prompt.requestedWidth, let height = prompt.requestedHeight {
+                return (width, height)
+            }
         }
         // Same rule as the page: a user facingMode ask is 480×640. Every other
         // unsized ask, including `{video:true}`, is 640×480.

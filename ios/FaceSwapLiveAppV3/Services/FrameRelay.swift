@@ -37,7 +37,7 @@ final class FrameRelay {
         framesServed += 1
         return [
             "seq": seq,
-            "bytes": [UInt8](jpeg),
+            "bytes": jpeg,
         ]
     }
 }

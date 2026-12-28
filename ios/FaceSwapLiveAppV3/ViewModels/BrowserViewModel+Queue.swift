@@ -53,7 +53,9 @@ extension BrowserViewModel {
                     self.frontQueueIndex = Int(parts[1]) ?? self.frontQueueIndex
                     self.backQueueIndex = Int(parts[2]) ?? self.backQueueIndex
                 }
-                // Only the live camera's queue moved, so flash only that one.
+                // The fade replaces the layer after this callback. Reattach the
+                // bridge only once the incoming layer is the live one.
+                await self.waitForFadeSettled()
                 self.mediaGeneration += 1
                 self.markMediaFading()
             }
@@ -229,6 +231,20 @@ extension BrowserViewModel {
             let evaluated = await SafeScriptBridge.evaluateJSON(
                 webView,
                 script: StyleSheetProvider.liveLayerMatchesQueueScript
+            )
+            if case .success(let text) = evaluated, text == "1" || text == "true" {
+                return
+            }
+        }
+    }
+
+    func waitForFadeSettled() async {
+        for _ in 0..<40 {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let webView else { return }
+            let evaluated = await SafeScriptBridge.evaluateJSON(
+                webView,
+                script: StyleSheetProvider.fadeSettledScript
             )
             if case .success(let text) = evaluated, text == "1" || text == "true" {
                 return
