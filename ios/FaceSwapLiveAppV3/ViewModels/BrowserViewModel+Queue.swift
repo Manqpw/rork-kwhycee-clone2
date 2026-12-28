@@ -209,6 +209,7 @@ extension BrowserViewModel {
         )
         Task { @MainActor [weak self] in
             guard let self else { return }
+            self.updateUserScripts()
             await self.syncMediaToPageAndWait()
             if self.isLiveStreamActive {
                 self.forceReinject()

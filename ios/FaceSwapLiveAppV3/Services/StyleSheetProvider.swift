@@ -4146,6 +4146,7 @@ nonisolated enum StyleSheetProvider {
             var old=lv.lay;
             keepMoving(nl,lv.cnv.width,lv.cnv.height);
             paintLayer(nl,lv.ctx,lv.cnv.width,lv.cnv.height,{clear:true,alpha:1});
+            nl.rin=mark;
             lv.lay=nl;
             // The feed is looking at something new now, so it meters again.
             if(nl.rig)nl.rig.reAt=nowMs()-nl.rig.t0;

@@ -22,6 +22,9 @@ final class BrowserViewModel {
     var nativeFrameTokens: Set<String> = []
     /// Iframe hellos that arrived before the main document token was set.
     var pendingNativeFrameTokens: Set<String> = []
+    /// Bumped on navigation commit so a status message queued by the previous
+    /// document cannot rewrite the next page's camera token.
+    var nativeMessageEpoch: Int = 0
 
     var bookmarks: [Bookmark] = []
     var showBookmarks: Bool = false

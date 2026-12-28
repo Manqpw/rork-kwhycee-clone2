@@ -343,7 +343,8 @@ extension StyleSheetProvider {
             "var idx=back?(s.bi||0):(s.fi||0);",
             "var item=seq[idx];",
             "if(!item||!item.u)return '0';",
-            "return s._lv.lay.src===item.u?'1':'0';"
+            "if(s._lv.lay.src!==item.u)return '0';",
+            "return (s._rin&&s._lv.lay.rin===s._rin)?'1':'0';"
         ], onError: "'0'")
     }
 

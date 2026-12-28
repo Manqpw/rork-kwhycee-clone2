@@ -337,6 +337,7 @@ struct BrowserWebContainer: UIViewRepresentable {
             viewModel?.nativeDocumentToken = nil
             viewModel?.nativeFrameTokens.removeAll()
             viewModel?.pendingNativeFrameTokens.removeAll()
+            viewModel?.nativeMessageEpoch += 1
             HostTelemetryHub.shared.record(
                 .web,
                 code: "nav_commit",
@@ -464,12 +465,15 @@ struct BrowserWebContainer: UIViewRepresentable {
             guard let payload = message.body as? [String: Any] else { return }
             let name = message.name
             let vm = viewModel
+            let epoch = viewModel?.nativeMessageEpoch
+            let isMainFrame = message.frameInfo.isMainFrame
             Task { @MainActor in
+                if let epoch, vm?.nativeMessageEpoch != epoch { return }
                 switch name {
                 case "fslPrompt":
                     vm?.handlePromptMessage(payload)
                 case "fslStatus":
-                    vm?.handleStatusMessage(payload, isMainFrame: message.frameInfo.isMainFrame)
+                    vm?.handleStatusMessage(payload, isMainFrame: isMainFrame)
                 case HostTelemetryClientScript.handlerName:
                     let code = payload["code"] as? String ?? "client"
                     HostTelemetryHub.shared.record(
