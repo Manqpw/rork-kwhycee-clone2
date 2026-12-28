@@ -1657,7 +1657,7 @@ nonisolated enum StyleSheetProvider {
             var s=gs();
             if(!s||!s.rep)return;
             var rq=s._req||{};
-            var msg={facing:facing||'',active:!!active,audio:!!audio,fi:s.fi||0,bi:s.bi||0};
+            var msg={facing:facing||'',active:!!active,audio:!!audio,fi:s.fi||0,bi:s.bi||0,open:s._openGen||0};
             if(active){
                 msg.w=rq.w||0;
                 msg.h=rq.h||0;
@@ -3899,8 +3899,8 @@ nonisolated enum StyleSheetProvider {
             w.onmessage=function(){
                 try{
                     var st=gs();
-                    if(!st||!st.a||!st._lv)return;
-                    var l=st._lv;
+                    if(!st||!st.a||(!st._lv&&!st._pendingLv))return;
+                    var l=st._lv||st._pendingLv;
                     if(!l.nextAt||nowMs()>=l.nextAt-2){liveLoop();}
                 }catch(e1){}
             };
@@ -4121,6 +4121,9 @@ nonisolated enum StyleSheetProvider {
     function fadeNext(facing){
         var s=gs();
         if(!s||!s.a)return 'none';
+        // A camera open is still handing the next feed over. Changing the
+        // picture now would edit the layer that handoff is about to replace.
+        if(s._pendingLv||s._endPrevious)return 'busy';
         var lv=s._lv;
         if(!lv||!lv.lay)return 'none';
         if(facing&&lv.facing!==facing)return 'none';
@@ -4206,6 +4209,7 @@ nonisolated enum StyleSheetProvider {
     function forceReinject(){
         var s=gs();
         if(!s||!s.a)return 'idle';
+        if(s._pendingLv||s._endPrevious)return 'idle';
         var lv=s._lv;
         if(!lv||!lv.cnv)return 'idle';
         var isBack=(lv.facing==='environment');
@@ -4734,6 +4738,12 @@ nonisolated enum StyleSheetProvider {
                 st._pcA=previousPcA;
                 st._pcB=previousPcB;
                 st._streamGen=previousGen;
+                if(st._pendingSt){
+                    try{st._pendingSt.getTracks().forEach(function(t){t.stop();});}catch(ePendSt){}
+                }
+                if(st._pendingLv){
+                    try{disposeLayer(st._pendingLv.lay);}catch(ePendLay){}
+                }
                 st._pendingLv=null;
                 st._pendingSt=null;
                 st._pendingVe=null;

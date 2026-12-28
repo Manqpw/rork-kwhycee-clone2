@@ -333,6 +333,7 @@ struct BrowserWebContainer: UIViewRepresentable {
             viewModel?.discardPendingMotionPrompt()
             viewModel?.activeStreamFacing = nil
             viewModel?.isLiveStreamActive = false
+            viewModel?.lastPageOpenGeneration = 0
             viewModel?.motionEasedLevel = 0
             viewModel?.stopMotionFeed()
             viewModel?.resetInjectSessionForNewDocument()

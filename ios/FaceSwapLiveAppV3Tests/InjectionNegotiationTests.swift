@@ -110,6 +110,9 @@ struct InjectionNegotiationTests {
         #expect(DeviceAuditProfile.iPhone.web.locale.languages == ["en-US"])
         let patch = StyleSheetProvider.patchScript(stealth: .default)
         #expect(patch.contains("paintHeldFrame"))
+        #expect(patch.contains("makeFeedCanvas"))
+        #expect(patch.contains("open:s._openGen||0"))
+        #expect(patch.contains("if(s._pendingLv||s._endPrevious)return 'busy';"))
         let script = StyleSheetProvider.behaviorApplyScript(
             settings: .default,
             audit: .iPhone,

@@ -195,6 +195,9 @@ final class BrowserViewModel {
     var livingPreview: UIImage?
     /// Bumps when the page rebuilds the still, so the warp can reattach.
     var mediaGeneration: Int = 0
+    /// Last camera-open generation the page reported. A later open replaces
+    /// the live layer, so the still bridge has to attach again.
+    var lastPageOpenGeneration: Int = 0
     /// Live telemetry from `LivingStillDriver`, `StillRenderer`, and `StillFrameServer`.
     var livingStillTelemetry: LivingStillRenderTelemetry = .empty
     /// Face maps, remembered per still.

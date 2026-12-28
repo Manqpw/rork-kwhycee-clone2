@@ -140,6 +140,17 @@ extension BrowserViewModel {
             if active, !wasActive {
                 mediaGeneration += 1
             }
+            // A second open on the same camera replaces the layer the still
+            // bridge was attached to. Reattach once that new open is live.
+            if active, let open = (payload["open"] as? NSNumber)?.intValue, open > 0, open != lastPageOpenGeneration {
+                if lastPageOpenGeneration > 0, wasActive {
+                    mediaGeneration += 1
+                }
+                lastPageOpenGeneration = open
+            }
+            if !active {
+                lastPageOpenGeneration = 0
+            }
             isLiveStreamActive = active
             // Injected status must not move a native camera claim. With media
             // off, WebKit owns the device and never posts this ping; a delayed
