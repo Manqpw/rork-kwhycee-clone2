@@ -25,6 +25,9 @@ final class BrowserViewModel {
     /// Bumped on navigation commit so a status message queued by the previous
     /// document cannot rewrite the next page's camera token.
     var nativeMessageEpoch: Int = 0
+    /// Last size the page reported for the live camera request.
+    var negotiatedWidth: Int = 0
+    var negotiatedHeight: Int = 0
 
     var bookmarks: [Bookmark] = []
     var showBookmarks: Bool = false

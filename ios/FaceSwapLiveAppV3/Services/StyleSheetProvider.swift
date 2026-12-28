@@ -784,7 +784,10 @@ nonisolated enum StyleSheetProvider {
                     // A 1920×1080 user-facing ask with no pinned id lands on
                     // the Front Ultra Wide entry — its own label travels with
                     // it, never a hardcoded name.
-                    if((!chosen||(chosen.nat&&chosen.nat[0]<1920)||s.uwAuto)&&facing==='user'&&!pinned&&wantsUltraWide(vidC)){
+                    // The full-HD heuristic is only a fallback when the audit
+                    // list is missing. With the list present, auditCamFor
+                    // already chose the baseline camera.
+                    if(!chosen&&facing==='user'&&!pinned&&wantsUltraWide(vidC)){
                         var uw=auditCamByLabel('Front Ultra Wide Camera');
                         if(uw)chosen=uw;
                     }
@@ -882,7 +885,12 @@ nonisolated enum StyleSheetProvider {
             // always gets the normal Allow / Don't Allow question.
 
             var openFacing=requestedFacing;
+            s._openTicket=(s._openTicket||0)+1;
+            var ticket=s._openTicket;
             var startOpen=function(){
+                if(ticket!==gs()._openTicket){
+                    return Promise.reject(new DOMException('The camera open was replaced','AbortError'));
+                }
                 return askNative('live',{
                     facing:openFacing,
                     width:reqNum(vidC&&vidC.width),
@@ -4174,14 +4182,19 @@ nonisolated enum StyleSheetProvider {
         var mark=s._rin;
         // Built off to the side, exactly as a handover is, so a slow item can
         // never stall the feed that is running.
-        loadLayer(item,lv.cnv.width,lv.cnv.height,isBack).then(function(nl){
+        var rw=(s._req&&s._req.w>0)?s._req.w:lv.cnv.width;
+        var rh=(s._req&&s._req.h>0)?s._req.h:lv.cnv.height;
+        if(lv.cnv.width!==rw||lv.cnv.height!==rh){
+            try{resizeLive(rw,rh);}catch(eSize){}
+        }
+        loadLayer(item,rw,rh,isBack).then(function(nl){
             var st=gs();
             // A newer press, a switch-off, a reload or a handover started since
             // all win over this rebuild.
             if(!st||!st.a||st._lv!==lv||st._rin!==mark||st._fx){disposeLayer(nl);return;}
             var old=lv.lay;
-            keepMoving(nl,lv.cnv.width,lv.cnv.height);
-            paintLayer(nl,lv.ctx,lv.cnv.width,lv.cnv.height,{clear:true,alpha:1});
+            keepMoving(nl,rw,rh);
+            paintLayer(nl,lv.ctx,rw,rh,{clear:false,alpha:1});
             nl.rin=mark;
             lv.lay=nl;
             // The feed is looking at something new now, so it meters again.

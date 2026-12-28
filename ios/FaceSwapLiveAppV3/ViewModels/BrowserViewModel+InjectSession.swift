@@ -44,7 +44,14 @@ extension BrowserViewModel {
         let key = facing == .back ? "back" : "front"
         if let stored {
             CaptureBank.shared.store(stored, facing: key, slot: slot)
-            return CaptureBank.shared.image(facing: key, slot: slot) ?? stored
+        }
+        if negotiatedWidth > 0, negotiatedHeight > 0 {
+            return CaptureBank.shared.prepared(
+                facing: key,
+                slot: slot,
+                width: negotiatedWidth,
+                height: negotiatedHeight
+            )
         }
         return CaptureBank.shared.image(facing: key, slot: slot)
     }

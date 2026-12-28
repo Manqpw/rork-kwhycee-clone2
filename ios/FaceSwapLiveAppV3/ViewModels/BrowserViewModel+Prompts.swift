@@ -128,12 +128,15 @@ extension BrowserViewModel {
                 let newFacing: CameraFacing = facing == "environment" ? .back : .front
                 if activeStreamFacing != newFacing {
                     activeStreamFacing = newFacing
+                    mediaGeneration += 1
                     injectionTimeline.record(
                         .cameraSelected,
                         newFacing == .back ? "Back camera" : "Front camera"
                     )
                 }
             }
+            if let width = (payload["w"] as? NSNumber)?.intValue, width > 0 { negotiatedWidth = width }
+            if let height = (payload["h"] as? NSNumber)?.intValue, height > 0 { negotiatedHeight = height }
             isLiveStreamActive = active
             // Injected status must not move a native camera claim. With media
             // off, WebKit owns the device and never posts this ping; a delayed

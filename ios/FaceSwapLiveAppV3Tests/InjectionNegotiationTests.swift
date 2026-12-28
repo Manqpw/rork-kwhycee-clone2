@@ -62,6 +62,31 @@ struct InjectionNegotiationTests {
         let script = StyleSheetProvider.patchScript(stealth: .default)
         #expect(script.contains("s._openChain"))
         #expect(script.contains("s._openGen"))
+        #expect(script.contains("s._openTicket"))
         #expect(script.contains("s._heldFrame"))
+        #expect(script.contains("if(devId)"))
+    }
+
+    @Test @MainActor func swapSlotsBumpsGenerationAndReinjects() async {
+        let viewModel = BrowserViewModel()
+        viewModel.frontImage = UIImage()
+        viewModel.frontImage2 = UIImage()
+        viewModel.frontSourceType = .image
+        viewModel.frontSourceType2 = .image
+        let before = viewModel.mediaGeneration
+        viewModel.swapSlots(facing: .front)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(viewModel.mediaGeneration > before)
+        #expect(StyleSheetProvider.patchScript(stealth: .default).contains("s._req.w>0"))
+    }
+
+    @Test @MainActor func captureBankPreparesTheNegotiatedSize() {
+        let bank = CaptureBank.shared
+        bank.invalidate(facing: "back", slot: 1)
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10)).image { _ in }
+        bank.store(image, facing: "back", slot: 1)
+        let prepared = bank.prepared(facing: "back", slot: 1, width: 640, height: 480)
+        #expect(prepared?.size == CGSize(width: 640, height: 480))
+        bank.invalidate(facing: "back", slot: 1)
     }
 }
